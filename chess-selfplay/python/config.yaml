@@ -1,0 +1,58 @@
+# KataGo-style Chess Self-Play & Training Configuration
+
+engine:
+  num_games: 64                # Total parallel games across Ping-Pong engines (G/2 per engine)
+  n_full: 400                  # Full search visit target (PCR full branch)
+  n_fast: 64                   # Fast search visit target (PCR fast branch)
+  p_full: 0.25                 # Probability of Full Search (saves training data)
+  c_puct: 1.5
+  fpu_reduction: 0.2           # First Play Urgency reduction at non-root nodes
+  root_fpu_reduction: 0.0      # FPU reduction at root (0.0 in KataGo)
+  dirichlet_alpha: 0.3         # Set <= 0.0 for adaptive 10.0 / num_legal_moves
+  dirichlet_eps: 0.25
+  enable_forced_playouts: true
+  forced_playout_k: 2.0
+  enable_policy_pruning: true
+  temp_moves: 30               # Opening temperature plies
+  opening_temperature: 1.0
+  max_game_plies: 400
+  initial_arena_reserve: 8192
+  max_arena_shrink_cap: 65536
+  seed: 42
+
+model:
+  adapter: "dummy_resnet"      # mock | dummy_resnet | custom
+  channels: 128                # DummyResNet trunk width
+  num_blocks: 6                # DummyResNet Global Pooling residual blocks
+  se_or_global_pool: true      # KataGo global mean/max pooling layers
+
+loss:
+  policy_weight: 1.0
+  value_weight: 1.5            # WDL cross-entropy weight
+  opp_policy_weight: 0.15      # Auxiliary opponent policy (next_pi) weight
+  soft_policy_weight: 0.25     # Auxiliary soft policy pi^(1/T) weight
+  soft_policy_temp: 4.0
+
+replay_buffer:
+  base_c: 50000                # KataGo expanding window: clamp(base_c * total_games^0.75, min, max)
+  min_samples: 8192
+  max_samples: 500000
+  store_dtype: "float16"       # Compact RAM storage ("float16" or "uint8" when codec uses uint8)
+
+training:
+  micro_iterations: 1000
+  games_per_iter: 16           # Games generated per micro-iteration before gradient updates
+  updates_per_iter: 32         # Gradient updates per micro-iteration
+  min_buffer_samples: 256      # Minimum replay samples before starting gradient steps
+  batch_size: 256
+  lr: 1.0e-3
+  min_lr: 1.0e-5
+  warmup_steps: 200
+  total_lr_steps: 20000
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  precision: "auto"            # auto (bf16 if supported else fp16+GradScaler) | bf16 | fp16 | fp32
+  checkpoint_every: 10         # Save checkpoint every N micro-iterations
+
+paths:
+  checkpoint_dir: "checkpoints"

@@ -49,12 +49,14 @@ class ChessNet(nn.Module):
         self.trunk = nn.Sequential(
             *(ResidualBlock(channels) for _ in range(blocks))
         )
+        
         self.policy = nn.Sequential(
             nn.Conv2d(channels, channels, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm2d(channels),
             nn.ReLU(),
             nn.Conv2d(channels, 73, kernel_size=1),
         )
+
         self.value = nn.Sequential(
             nn.Conv2d(channels, 8, kernel_size=1, bias=False),
             nn.BatchNorm2d(8),
