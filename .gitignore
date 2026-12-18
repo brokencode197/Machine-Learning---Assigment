@@ -1,15 +1,18 @@
-# Raw and processed datasets
+# Large raw & processed chess data (root-level only, so src/chessnet/data/ stays tracked)
 *.pgn
 *.pgn.zst
-/datasets/preprocessed/*
-/datasets/raw/*
 /data/
 /processed/
 /shards/
 
-# Experiment logs
+# Checkpoints & experiment artifacts
+/checkpoints/
 /runs/
 /wandb/
+*.pt
+*.pth
+*.onnx
+*.engine
 
 # Python
 __pycache__/

@@ -1,12 +1,12 @@
 """Compact binary record format for chess positions.
 
-Each position is stored as a fixed 133-byte record containing all canonical
+Each position is stored as a fixed 965-byte record containing all canonical
 piece bitboards, single-square indices (EP, last 8 moves, checkers), scalar
 flags, raw integer features, and training targets.
 This single representation reconstructs BOTH:
 - Input V1.0 (38 planes, without `is960`)
 - Input V2.0 (51 planes, without `is960`)
-without duplicating preprocessed files on disk (~133 MB per 1M positions).
+without duplicating preprocessed files on disk (~965 MB per 1M positions).
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import numpy as np
 
 from chessnet.encoding.planes import VersionType, decode_planes_from_raw
 
-# 133 bytes per position (~133 MB per 1M positions)
+# 965 bytes per position (~965 MB per 1M positions)
 RECORD_DTYPE = np.dtype(
     [
         ("pieces_bb", "<u8", (12,)),       # 96 B: P1(6) + P2(6) piece bitboards
@@ -34,10 +34,11 @@ RECORD_DTYPE = np.dtype(
         ("policy", "<u2"),                 # 2 B: AlphaZero move index in [0, 4671]
         ("wdl", "u1"),                     # 1 B: 0=Loss, 1=Draw, 2=Win (P1 perspective)
         ("plies_left", "<u2"),             # 2 B: remaining half-moves until game end
+        ("lc0_bits", "<u8", (104,)),
     ]
 )
 
-assert RECORD_DTYPE.itemsize == 133
+assert RECORD_DTYPE.itemsize == 965
 
 
 def decode_record(
@@ -48,7 +49,17 @@ def decode_record(
     dtype: np.dtype | type = np.float16,
 ) -> dict[str, np.ndarray | int | float]:
     """Decode one `RECORD_DTYPE` element into input planes and training targets."""
-    planes = decode_planes_from_raw(
+    if version == "lc0":
+        from chessnet.encoding.planes import bitboards_to_planes
+        planes = np.zeros((112,8,8), dtype=dtype)
+        planes[:104] = bitboards_to_planes(rec["lc0_bits"], dtype=dtype)
+        flags = int(rec["flags"])
+        planes[104:108] = np.asarray([(flags>>4)&1,(flags>>3)&1,(flags>>6)&1,(flags>>5)&1])[:,None,None]
+        planes[108] = 1-((flags>>2)&1)
+        planes[109] = min(int(rec["halfmove"]),100)/100
+        planes[111] = 1
+    else:
+        planes = decode_planes_from_raw(
         pieces_bb=rec["pieces_bb"],
         ep_sq=int(rec["ep_sq"]),
         last_moves_sq=rec["last_moves_sq"],
@@ -58,9 +69,11 @@ def decode_record(
         halfmove_clock=int(rec["halfmove"]),
         p1_mat_count=rec["p1_mat_count"],
         p1_mat_diff=rec["p1_mat_diff"],
-        version=version,
+        version="v2" if version == "fx52" else version,
         dtype=dtype,
     )
+        if version == "fx52":
+            planes = np.concatenate((planes[:36], np.zeros((1,8,8), dtype=dtype), planes[36:]))
     wdl = int(rec["wdl"])
     value = float(wdl - 1)  # 0 -> -1.0 (Loss), 1 -> 0.0 (Draw), 2 -> +1.0 (Win)
     raw_plies = float(rec["plies_left"])

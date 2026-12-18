@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from contextlib import nullcontext
-
 import chess
 import numpy as np
 import torch
@@ -30,13 +28,7 @@ class NeuralPredictor:
             dtype=np.float32,
         )
         x = torch.from_numpy(features).unsqueeze(0).to(device)
-        autocast_context = (
-            torch.autocast(device_type="cuda", dtype=torch.float16)
-            if device.type == "cuda"
-            else nullcontext()
-        )
-        with autocast_context:
-            logits, value_output = self.model(x)
+        logits, value_output = self.model(x)
 
         legal = torch.from_numpy(legal_move_mask(board)).to(device)
         if not bool(legal.any()):

@@ -35,7 +35,7 @@ class ChessNumpyDataset:
         max_ply_norm: float = 2.0,
         dtype: np.dtype | type = np.float16,
     ) -> None:
-        if version not in ("v1", "v2"):
+        if version not in ("v1", "v2", "fx52", "lc0"):
             raise ValueError(f"version must be 'v1' or 'v2', got {version!r}")
         self.data_dir = Path(data_dir)
         self.split = split
@@ -45,6 +45,9 @@ class ChessNumpyDataset:
         self.dtype = dtype
         self.num_planes = get_num_planes(version)
 
+        from chessnet.data.storage import load_meta
+        if load_meta(self.data_dir).get("record_itemsize_bytes") != RECORD_DTYPE.itemsize:
+            raise ValueError("Dataset format changed; rerun preprocessing into a new directory.")
         bin_path = self.data_dir / f"{split}.bin"
         if not bin_path.exists():
             raise FileNotFoundError(f"Split file not found: {bin_path}")
