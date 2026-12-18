@@ -81,8 +81,34 @@ def test_preprocess_balanced_across_all_15_kingbase_files(tmp_path: Path) -> Non
             s2 = ds_v2[0]
             assert s1["planes"].shape == (38, 8, 8)
             assert s2["planes"].shape == (51, 8, 8)
+            assert s1["planes"].dtype == np.float16
+            assert s2["planes"].dtype == np.float16
             assert s1["policy"] == s2["policy"]
             assert 0 <= s1["policy"] < POLICY_SIZE
             assert s1["wdl"] in (0, 1, 2)
             assert s1["value"] == float(s1["wdl"] - 1)
             assert s1["plies_left"] > 0.0
+
+    torch = pytest.importorskip("torch")
+    import torch.nn.functional as F
+    from torch.utils.data import DataLoader
+    from chessnet.data.dataset import ChessDataset
+
+    tds = ChessDataset(out_dir, split="train", version="v2")
+    tsample = tds[0]
+    assert tsample["planes"].shape == (51, 8, 8)
+    assert tsample["planes"].dtype == torch.float16
+    assert tsample["value"].dtype == torch.float16
+    assert tsample["plies_left"].dtype == torch.float16
+    assert tsample["policy"].dtype == torch.int64
+    assert tsample["wdl"].dtype == torch.int64
+
+    # Verify batch dtypes plug directly into PyTorch CrossEntropy & MSE losses without casting
+    batch = next(iter(DataLoader(tds, batch_size=8, shuffle=False)))
+    b = batch["planes"].shape[0]
+    policy_loss = F.cross_entropy(torch.randn(b, POLICY_SIZE, dtype=torch.float16), batch["policy"])
+    wdl_loss = F.cross_entropy(torch.randn(b, 3, dtype=torch.float16), batch["wdl"])
+    value_loss = F.mse_loss(torch.randn(b, dtype=torch.float16), batch["value"])
+    ply_loss = F.mse_loss(torch.randn(b, dtype=torch.float16), batch["plies_left"])
+    for loss in (policy_loss, wdl_loss, value_loss, ply_loss):
+        assert torch.isfinite(loss)

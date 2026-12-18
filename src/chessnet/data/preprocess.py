@@ -142,7 +142,17 @@ def extract_game_records(
             keep = bool(rng.random() < sample_rate)
 
         if keep:
-            bb, flags, fullmove, halfmove, p1_cnt, p1_diff = extract_raw_features(
+            (
+                pieces_bb,
+                ep_sq,
+                last_moves_sq,
+                checkers_sq,
+                flags,
+                fullmove,
+                halfmove,
+                p1_cnt,
+                p1_diff,
+            ) = extract_raw_features(
                 board,
                 repetition_count=rep_count,
             )
@@ -153,7 +163,10 @@ def extract_game_records(
 
             records.append(
                 (
-                    bb,
+                    pieces_bb,
+                    ep_sq,
+                    last_moves_sq,
+                    checkers_sq,
                     flags,
                     fullmove,
                     halfmove,

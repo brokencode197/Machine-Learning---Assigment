@@ -33,6 +33,7 @@ class ChessNumpyDataset:
         version: VersionType = "v2",
         ply_scale: float = 100.0,
         max_ply_norm: float = 2.0,
+        dtype: np.dtype | type = np.float16,
     ) -> None:
         if version not in ("v1", "v2"):
             raise ValueError(f"version must be 'v1' or 'v2', got {version!r}")
@@ -41,6 +42,7 @@ class ChessNumpyDataset:
         self.version: VersionType = version
         self.ply_scale = ply_scale
         self.max_ply_norm = max_ply_norm
+        self.dtype = dtype
         self.num_planes = get_num_planes(version)
 
         bin_path = self.data_dir / f"{split}.bin"
@@ -72,6 +74,7 @@ class ChessNumpyDataset:
             version=self.version,
             ply_scale=self.ply_scale,
             max_ply_norm=self.max_ply_norm,
+            dtype=self.dtype,
         )
 
 
@@ -79,11 +82,11 @@ class ChessDataset(_TorchDataset):
     """PyTorch Dataset returning `(planes, policy, wdl, value, plies_left)` dict.
 
     Returns a dictionary of tensors:
-        - `planes`     : float32 tensor of shape `(38, 8, 8)` (v1) or `(51, 8, 8)` (v2)
+        - `planes`     : float16 tensor of shape `(38, 8, 8)` (v1) or `(51, 8, 8)` (v2)
         - `policy`     : int64 scalar in `[0, 4671]` (for CrossEntropyLoss)
         - `wdl`        : int64 scalar in `{0=Loss, 1=Draw, 2=Win}` (for WDL CrossEntropyLoss)
-        - `value`      : float32 scalar in `{-1.0, 0.0, +1.0}` (for MSE value loss)
-        - `plies_left` : float32 scalar (scaled remaining half-moves for WDLP head)
+        - `value`      : float16 scalar in `{-1.0, 0.0, +1.0}` (for MSE value loss)
+        - `plies_left` : float16 scalar (scaled remaining half-moves for WDLP head)
     """
 
     def __init__(
@@ -93,18 +96,22 @@ class ChessDataset(_TorchDataset):
         version: VersionType = "v2",
         ply_scale: float = 100.0,
         max_ply_norm: float = 2.0,
+        dtype: "torch.dtype | None" = None,
     ) -> None:
         if torch is None:
             raise ImportError(
                 "PyTorch is required for ChessDataset. "
                 "Install torch or use ChessNumpyDataset for NumPy-only inspection."
             )
+        self.torch_dtype = torch.float16 if dtype is None else dtype
+        np_dtype = np.float16 if self.torch_dtype == torch.float16 else np.float32
         self._base = ChessNumpyDataset(
             data_dir=data_dir,
             split=split,
             version=version,
             ply_scale=ply_scale,
             max_ply_norm=max_ply_norm,
+            dtype=np_dtype,
         )
         self.version = version
         self.num_planes = self._base.num_planes
@@ -115,9 +122,9 @@ class ChessDataset(_TorchDataset):
     def __getitem__(self, idx: int) -> dict[str, "torch.Tensor"]:
         sample = self._base[idx]
         return {
-            "planes": torch.from_numpy(sample["planes"]),
+            "planes": torch.from_numpy(sample["planes"]).to(self.torch_dtype),
             "policy": torch.tensor(sample["policy"], dtype=torch.long),
             "wdl": torch.tensor(sample["wdl"], dtype=torch.long),
-            "value": torch.tensor(sample["value"], dtype=torch.float32),
-            "plies_left": torch.tensor(sample["plies_left"], dtype=torch.float32),
+            "value": torch.tensor(sample["value"], dtype=self.torch_dtype),
+            "plies_left": torch.tensor(sample["plies_left"], dtype=self.torch_dtype),
         }

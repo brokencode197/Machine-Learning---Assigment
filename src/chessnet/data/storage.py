@@ -1,11 +1,12 @@
 """Compact binary record format for chess positions.
 
-Each position is stored as a fixed 259-byte record containing all canonical
-bitboards, scalar flags, raw integer features, and training targets.
+Each position is stored as a fixed 133-byte record containing all canonical
+piece bitboards, single-square indices (EP, last 8 moves, checkers), scalar
+flags, raw integer features, and training targets.
 This single representation reconstructs BOTH:
 - Input V1.0 (38 planes, without `is960`)
 - Input V2.0 (51 planes, without `is960`)
-without duplicating preprocessed files on disk.
+without duplicating preprocessed files on disk (~133 MB per 1M positions).
 """
 
 from __future__ import annotations
@@ -18,22 +19,25 @@ import numpy as np
 
 from chessnet.encoding.planes import VersionType, decode_planes_from_raw
 
-# 259 bytes per position (~259 MB per 1M positions)
+# 133 bytes per position (~133 MB per 1M positions)
 RECORD_DTYPE = np.dtype(
     [
-        ("bitboards", "<u8", (30,)),   # 240 B: P1(6), P2(6), EP(1), Last8(16), Checkers(1)
-        ("flags", "u1"),               # 1 B: rep1, rep2, is_white, castling(4), ocb
-        ("fullmove", "<u2"),           # 2 B: UCI fullmove number
-        ("halfmove", "u1"),            # 1 B: FEN halfmove clock (no-progress)
-        ("p1_mat_count", "i1", (5,)),  # 5 B: P1 count {P, N, B, R, Q}
-        ("p1_mat_diff", "i1", (5,)),   # 5 B: P1 - P2 count {P, N, B, R, Q}
-        ("policy", "<u2"),             # 2 B: AlphaZero move index in [0, 4671]
-        ("wdl", "u1"),                 # 1 B: 0=Loss, 1=Draw, 2=Win (P1 perspective)
-        ("plies_left", "<u2"),         # 2 B: remaining half-moves until game end
+        ("pieces_bb", "<u8", (12,)),       # 96 B: P1(6) + P2(6) piece bitboards
+        ("ep_sq", "u1"),                   # 1 B: oriented en-passant square (255=none)
+        ("last_moves_sq", "u1", (16,)),    # 16 B: oriented origin/target for last 8 moves (255=none)
+        ("checkers_sq", "u1", (2,)),       # 2 B: up to 2 oriented checker squares (255=none)
+        ("flags", "u1"),                   # 1 B: rep1, rep2, is_white, castling(4), ocb
+        ("fullmove", "u1"),                # 1 B: UCI fullmove number (capped at 255)
+        ("halfmove", "u1"),                # 1 B: FEN halfmove clock (no-progress)
+        ("p1_mat_count", "i1", (5,)),      # 5 B: P1 count {P, N, B, R, Q}
+        ("p1_mat_diff", "i1", (5,)),       # 5 B: P1 - P2 count {P, N, B, R, Q}
+        ("policy", "<u2"),                 # 2 B: AlphaZero move index in [0, 4671]
+        ("wdl", "u1"),                     # 1 B: 0=Loss, 1=Draw, 2=Win (P1 perspective)
+        ("plies_left", "<u2"),             # 2 B: remaining half-moves until game end
     ]
 )
 
-assert RECORD_DTYPE.itemsize == 259
+assert RECORD_DTYPE.itemsize == 133
 
 
 def decode_record(
@@ -41,16 +45,21 @@ def decode_record(
     version: VersionType = "v2",
     ply_scale: float = 100.0,
     max_ply_norm: float = 2.0,
+    dtype: np.dtype | type = np.float16,
 ) -> dict[str, np.ndarray | int | float]:
     """Decode one `RECORD_DTYPE` element into input planes and training targets."""
     planes = decode_planes_from_raw(
-        bitboards=rec["bitboards"],
+        pieces_bb=rec["pieces_bb"],
+        ep_sq=int(rec["ep_sq"]),
+        last_moves_sq=rec["last_moves_sq"],
+        checkers_sq=rec["checkers_sq"],
         flags=int(rec["flags"]),
         fullmove_number=int(rec["fullmove"]),
         halfmove_clock=int(rec["halfmove"]),
         p1_mat_count=rec["p1_mat_count"],
         p1_mat_diff=rec["p1_mat_diff"],
         version=version,
+        dtype=dtype,
     )
     wdl = int(rec["wdl"])
     value = float(wdl - 1)  # 0 -> -1.0 (Loss), 1 -> 0.0 (Draw), 2 -> +1.0 (Win)

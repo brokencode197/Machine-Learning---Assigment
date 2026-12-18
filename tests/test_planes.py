@@ -31,8 +31,8 @@ def test_shapes_and_value_bounds() -> None:
 
     assert v1.shape == (38, 8, 8)
     assert v2.shape == (51, 8, 8)
-    assert v1.dtype == np.float32
-    assert v2.dtype == np.float32
+    assert v1.dtype == np.float16
+    assert v2.dtype == np.float16
     assert np.all(np.isfinite(v1)) and v1.min() >= -1.0 and v1.max() <= 1.0
     assert np.all(np.isfinite(v2)) and v2.min() >= -1.0 and v2.max() <= 1.0
 

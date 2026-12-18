@@ -40,11 +40,11 @@ MATERIAL_PIECE_TYPES: tuple[int, ...] = (
 NO_PROGRESS_MAX = 100.0  # 50-move rule = 100 half-moves
 TOTAL_MOVE_MAX = 200.0  # fullmove number reference extreme
 # Extreme counts per piece type (allows distinguishing promoted pieces cleanly)
-MATERIAL_MAX = np.array([8.0, 3.0, 3.0, 3.0, 2.0], dtype=np.float32)
+MATERIAL_MAX = np.array([8.0, 3.0, 3.0, 3.0, 2.0], dtype=np.float16)
 
 # Canonical checkerboard pattern (fixed across colors so it does not leak `Color*`)
 _ROWS, _COLS = np.indices((8, 8))
-CHECKERBOARD_PLANE: np.ndarray = ((_ROWS + _COLS) % 2 == 1).astype(np.float32)
+CHECKERBOARD_PLANE: np.ndarray = ((_ROWS + _COLS) % 2 == 1).astype(np.float16)
 
 _LAST_MOVE_NAMES: list[str] = []
 for _i in range(1, 9):
@@ -139,14 +139,17 @@ def get_plane_names(version: VersionType) -> tuple[str, ...]:
     raise ValueError(f"Unknown representation version: {version!r}. Use 'v1' or 'v2'.")
 
 
-def bitboards_to_planes(bitboards: np.ndarray) -> np.ndarray:
-    """Unpack 1D uint64 bitboards of shape (K,) into float32 planes (K, 8, 8).
+def bitboards_to_planes(
+    bitboards: np.ndarray,
+    dtype: np.dtype | type = np.float16,
+) -> np.ndarray:
+    """Unpack 1D uint64 bitboards of shape (K,) into planes (K, 8, 8) of `dtype`.
 
     Bit `sq = rank * 8 + file` maps to `out[:, rank, file]`.
     """
     bb = np.ascontiguousarray(bitboards, dtype="<u8")
     bits = np.unpackbits(bb.view(np.uint8), bitorder="little")
-    return bits.reshape(bb.shape[0], 8, 8).astype(np.float32)
+    return bits.reshape(bb.shape[0], 8, 8).astype(dtype)
 
 
 def scale_no_progress(halfmove_clock: int | float) -> float:
@@ -161,12 +164,16 @@ def scale_total_moves(fullmove_number: int | float) -> float:
 
 def scale_material_diff(diff: np.ndarray) -> np.ndarray:
     """Scale P1 - P2 material difference per piece type into [-1.0, 1.0]."""
-    return np.clip(diff.astype(np.float32) / MATERIAL_MAX, -1.0, 1.0)
+    return np.clip(diff.astype(np.float16) / MATERIAL_MAX, np.float16(-1.0), np.float16(1.0))
 
 
 def scale_material_count(counts: np.ndarray) -> np.ndarray:
     """Scale P1 material count per piece type into [-1.0, 1.0]."""
-    return np.clip(2.0 * (counts.astype(np.float32) / MATERIAL_MAX) - 1.0, -1.0, 1.0)
+    return np.clip(
+        np.float16(2.0) * (counts.astype(np.float16) / MATERIAL_MAX) - np.float16(1.0),
+        np.float16(-1.0),
+        np.float16(1.0),
+    )
 
 
 def _orient_bb(bb: int, turn: chess.Color) -> int:
@@ -184,20 +191,26 @@ def has_opposite_color_bishops(board: chess.Board) -> bool:
     return w_light != b_light
 
 
+# Sentinel value for an empty square index in compact uint8 storage
+EMPTY_SQUARE = 255
+
+
 def extract_raw_features(
     board: chess.Board,
     last_moves: Sequence[chess.Move] | None = None,
     repetition_count: int | None = None,
-) -> tuple[np.ndarray, int, int, int, np.ndarray, np.ndarray]:
-    """Extract canonical raw features from `board` for compact storage or encoding.
+) -> tuple[np.ndarray, int, np.ndarray, np.ndarray, int, int, int, np.ndarray, np.ndarray]:
+    """Extract canonical raw features from `board` for compact 133-byte storage or encoding.
 
     Returns:
-        bitboards: uint64 array of length 30:
-            [0..5]   P1 pieces (P, N, B, R, Q, K)
-            [6..11]  P2 pieces (P, N, B, R, Q, K)
-            [12]     En-passant square
-            [13..28] Last 8 moves (origin, target) from most recent to oldest
-            [29]     Checkers (opponent pieces giving check to P1)
+        pieces_bb: uint64 array of length 12:
+            [0..5]  P1 pieces (P, N, B, R, Q, K)
+            [6..11] P2 pieces (P, N, B, R, Q, K)
+        ep_sq: uint8 oriented en-passant square in [0, 63], or 255 if none
+        last_moves_sq: uint8 array of length 16:
+            oriented (origin_sq, target_sq) for last 8 moves (most recent first), 255 if empty
+        checkers_sq: uint8 array of length 2:
+            oriented checker squares (max 2 in legal chess), 255 if empty
         flags: uint8 bitfield:
             bit 0: rep_1 (position occurred >= 2 times)
             bit 1: rep_2 (position occurred >= 3 times)
@@ -207,8 +220,8 @@ def extract_raw_features(
             bit 5: p2_castling_kingside
             bit 6: p2_castling_queenside
             bit 7: opposite_color_bishops
-        fullmove_number: uint16 (clipped to 65535)
-        halfmove_clock: uint8 (clipped to 255)
+        fullmove_number: uint8 (clipped to 255; TOTAL_MOVE_MAX=200)
+        halfmove_clock: uint8 (clipped to 255; NO_PROGRESS_MAX=100)
         p1_mat_count: int8 array of length 5 (P, N, B, R, Q)
         p1_mat_diff: int8 array of length 5 (P1 - P2 for P, N, B, R, Q)
     """
@@ -216,39 +229,46 @@ def extract_raw_features(
     p1 = turn
     p2 = not turn
 
-    bb = np.zeros(30, dtype=np.uint64)
+    pieces_bb = np.zeros(12, dtype=np.uint64)
     p1_counts = np.zeros(5, dtype=np.int8)
     p2_counts = np.zeros(5, dtype=np.int8)
 
     for i, pt in enumerate(PIECE_TYPES):
         m1 = int(board.pieces_mask(pt, p1))
         m2 = int(board.pieces_mask(pt, p2))
-        bb[i] = _orient_bb(m1, turn)
-        bb[6 + i] = _orient_bb(m2, turn)
+        pieces_bb[i] = _orient_bb(m1, turn)
+        pieces_bb[6 + i] = _orient_bb(m2, turn)
         if i < 5:
             p1_counts[i] = m1.bit_count()
             p2_counts[i] = m2.bit_count()
 
-    # En-passant square (only if legal en-passant capture is actually possible)
+    # En-passant square (single square -> 1 byte uint8)
+    ep_sq = EMPTY_SQUARE
     if board.ep_square is not None and board.has_legal_en_passant():
         ep_sq = board.ep_square if turn == chess.WHITE else chess.square_mirror(board.ep_square)
-        bb[12] = np.uint64(1) << np.uint64(ep_sq)
 
-    # Last 8 moves (most recent first)
+    # Last 8 moves (16 single squares -> 16 bytes uint8)
+    last_moves_sq = np.full(16, EMPTY_SQUARE, dtype=np.uint8)
     history = board.move_stack if last_moves is None else last_moves
     hist_len = len(history)
     num_hist = min(8, hist_len)
     for k in range(num_hist):
         mv = history[hist_len - 1 - k]
-        o_sq = mv.from_square if turn == chess.WHITE else chess.square_mirror(mv.from_square)
-        t_sq = mv.to_square if turn == chess.WHITE else chess.square_mirror(mv.to_square)
-        bb[13 + 2 * k] = np.uint64(1) << np.uint64(o_sq)
-        bb[13 + 2 * k + 1] = np.uint64(1) << np.uint64(t_sq)
+        last_moves_sq[2 * k] = (
+            mv.from_square if turn == chess.WHITE else chess.square_mirror(mv.from_square)
+        )
+        last_moves_sq[2 * k + 1] = (
+            mv.to_square if turn == chess.WHITE else chess.square_mirror(mv.to_square)
+        )
 
-    # Checkers
-    checkers = int(board.checkers())
+    # Checkers (at most 2 in legal chess -> 2 bytes uint8)
+    checkers_sq = np.full(2, EMPTY_SQUARE, dtype=np.uint8)
+    checkers = board.checkers()
     if checkers:
-        bb[29] = _orient_bb(checkers, turn)
+        for i, sq in enumerate(checkers):
+            if i >= 2:
+                break
+            checkers_sq[i] = sq if turn == chess.WHITE else chess.square_mirror(sq)
 
     # Repetitions
     if repetition_count is not None:
@@ -269,26 +289,41 @@ def extract_raw_features(
         | (int(has_opposite_color_bishops(board)) << 7)
     )
 
-    fullmove = min(int(board.fullmove_number), 65535)
+    fullmove = min(int(board.fullmove_number), 255)
     halfmove = min(int(board.halfmove_clock), 255)
     mat_diff = (p1_counts - p2_counts).astype(np.int8)
 
-    return bb, flags, fullmove, halfmove, p1_counts, mat_diff
+    return (
+        pieces_bb,
+        ep_sq,
+        last_moves_sq,
+        checkers_sq,
+        flags,
+        fullmove,
+        halfmove,
+        p1_counts,
+        mat_diff,
+    )
 
 
 def decode_planes_from_raw(
-    bitboards: np.ndarray,
+    pieces_bb: np.ndarray,
+    ep_sq: int,
+    last_moves_sq: np.ndarray,
+    checkers_sq: np.ndarray,
     flags: int,
     fullmove_number: int,
     halfmove_clock: int,
     p1_mat_count: np.ndarray,
     p1_mat_diff: np.ndarray,
     version: VersionType = "v2",
+    dtype: np.dtype | type = np.float16,
 ) -> np.ndarray:
-    """Reconstruct exact (C, 8, 8) float32 tensor from compact raw features.
+    """Reconstruct exact (C, 8, 8) tensor from compact raw features.
 
     Args:
         version: "v1" -> (38, 8, 8), "v2" -> (51, 8, 8) (both omit `is960`).
+        dtype: Output NumPy floating dtype (default `np.float16`).
     """
     if version not in ("v1", "v2"):
         raise ValueError(f"Unknown version: {version!r}. Expected 'v1' or 'v2'.")
@@ -305,54 +340,60 @@ def decode_planes_from_raw(
     no_prog = scale_no_progress(halfmove_clock)
 
     if version == "v1":
-        # Spatial bitboards needed: [0..12] (13) + [13..28] (16) = 29 bitboards
-        spatial = bitboards_to_planes(bitboards[:29])
-        out = np.empty((NUM_PLANES_V1, 8, 8), dtype=np.float32)
-        out[0:12] = spatial[0:12]       # P1 & P2 pieces
+        out = np.zeros((NUM_PLANES_V1, 8, 8), dtype=dtype)
+        out[0:12] = bitboards_to_planes(pieces_bb, dtype=dtype)
         out[12] = rep_1
         out[13] = rep_2
-        out[14] = spatial[12]           # en-passant
-        out[15] = is_white              # Color*
-        out[16] = scale_total_moves(fullmove_number)  # Total move count*
+        if ep_sq != EMPTY_SQUARE:
+            out[14, ep_sq >> 3, ep_sq & 7] = 1.0
+        out[15] = is_white
+        out[16] = scale_total_moves(fullmove_number)
         out[17] = p1_ck
         out[18] = p1_cq
         out[19] = p2_ck
         out[20] = p2_cq
         out[21] = no_prog
-        out[22:38] = spatial[13:29]     # Last 8 moves (16 planes)
+        for k in range(16):
+            sq = int(last_moves_sq[k])
+            if sq != EMPTY_SQUARE:
+                out[22 + k, sq >> 3, sq & 7] = 1.0
         return out
 
     # version == "v2" (51 planes)
-    # Compute grouped piece masks via bitwise OR before unpacking (fast!)
-    p1_mask_bb = np.bitwise_or.reduce(bitboards[0:6])
-    p2_mask_bb = np.bitwise_or.reduce(bitboards[6:12])
-    v2_bbs = np.empty(32, dtype=np.uint64)
-    v2_bbs[:30] = bitboards[:30]
-    v2_bbs[30] = p1_mask_bb
-    v2_bbs[31] = p2_mask_bb
-    spatial = bitboards_to_planes(v2_bbs)
+    v2_bbs = np.empty(14, dtype=np.uint64)
+    v2_bbs[:12] = pieces_bb
+    v2_bbs[12] = np.bitwise_or.reduce(pieces_bb[0:6])
+    v2_bbs[13] = np.bitwise_or.reduce(pieces_bb[6:12])
+    spatial = bitboards_to_planes(v2_bbs, dtype=dtype)
 
-    out = np.empty((NUM_PLANES_V2, 8, 8), dtype=np.float32)
+    out = np.zeros((NUM_PLANES_V2, 8, 8), dtype=dtype)
     out[0:12] = spatial[0:12]           # P1 & P2 pieces
     out[12] = rep_1
     out[13] = rep_2
-    out[14] = spatial[12]               # en-passant
+    if ep_sq != EMPTY_SQUARE:
+        out[14, ep_sq >> 3, ep_sq & 7] = 1.0
     # Color* and Total move count* omitted in V2.0
     out[15] = p1_ck
     out[16] = p1_cq
     out[17] = p2_ck
     out[18] = p2_cq
     out[19] = no_prog
-    out[20:36] = spatial[13:29]         # Last 8 moves (16 planes)
+    for k in range(16):
+        sq = int(last_moves_sq[k])
+        if sq != EMPTY_SQUARE:
+            out[20 + k, sq >> 3, sq & 7] = 1.0
     # FX additions (15 planes)
-    out[36] = spatial[30]               # P1 piece mask
-    out[37] = spatial[31]               # P2 piece mask
+    out[36] = spatial[12]               # P1 piece mask
+    out[37] = spatial[13]               # P2 piece mask
     out[38] = CHECKERBOARD_PLANE        # Checkerboard
     mat_diff_scaled = scale_material_diff(p1_mat_diff)
     for i in range(5):
         out[39 + i] = mat_diff_scaled[i]
     out[44] = ocb                       # Opposite color bishops*
-    out[45] = spatial[29]               # Checkers
+    for k in range(2):
+        sq = int(checkers_sq[k])
+        if sq != EMPTY_SQUARE:
+            out[45, sq >> 3, sq & 7] = 1.0
     mat_count_scaled = scale_material_count(p1_mat_count)
     for i in range(5):
         out[46 + i] = mat_count_scaled[i]
@@ -364,9 +405,10 @@ def encode_board(
     version: VersionType = "v2",
     last_moves: Sequence[chess.Move] | None = None,
     repetition_count: int | None = None,
+    dtype: np.dtype | type = np.float16,
 ) -> np.ndarray:
-    """Encode a `chess.Board` directly into a (38, 8, 8) or (51, 8, 8) float32 tensor."""
+    """Encode a `chess.Board` directly into a (38, 8, 8) or (51, 8, 8) tensor."""
     raw = extract_raw_features(
         board, last_moves=last_moves, repetition_count=repetition_count
     )
-    return decode_planes_from_raw(*raw, version=version)
+    return decode_planes_from_raw(*raw, version=version, dtype=dtype)

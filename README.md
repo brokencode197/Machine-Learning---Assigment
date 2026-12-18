@@ -54,14 +54,14 @@ Cài đặt bám sát **Table 3** của bài báo, **lược bỏ plane `is960`*
 - **Cân bằng theo mã khai cuộc (ECO):** Các file `KingBaseLite2019-A00-A39.pgn` … `E60-E99.pgn` được phân chia theo nhóm khai cuộc. Script tự động phân bổ quota số ván **tỷ lệ theo dung lượng từng file** trên toàn bộ 15 file để tập train/val/test đủ mọi loại khai cuộc.
 - **Chia tập theo ván (Game-level split):** Toàn bộ các thế cờ trong cùng một ván chỉ thuộc về đúng 1 tập (`train` / `val` / `test`), tránh rò rỉ dữ liệu (data leakage).
 - **Lọc chất lượng:** Chỉ giữ ván cờ chuẩn (`Standard`), có kết quả rõ ràng (`1-0`, `0-1`, `1/2-1/2`), hai kỳ thủ đạt `Elo >= min_elo`, và độ dài `>= min_plies`. Mở file bằng `encoding="latin-1"` để xử lý tên kỳ thủ có dấu trong KingBase.
-- **Lưu nén 1 lần, dùng cho cả `v1` và `v2`:** Mỗi thế cờ được lưu thành 1 bản ghi nhị phân cố định **259 byte** (`RECORD_DTYPE` trong `src/chessnet/data/storage.py`), ghi dạng streaming với RAM đệm ~16 MB.
+- **Lưu nén 1 lần, dùng cho cả `v1` và `v2`:** Mỗi thế cờ được lưu thành 1 bản ghi nhị phân cố định **133 byte** (`RECORD_DTYPE` trong `src/chessnet/data/storage.py`), ghi dạng streaming với RAM đệm ~8.7 MB (~133 MB cho 1 triệu thế cờ).
 
 ### Lệnh chạy Preprocessing
 
 Đặt các file `KingBaseLite2019-*.pgn` ở thư mục gốc của repo, sau đó chạy trong PowerShell (đã activate `.venv`):
 
 ```powershell
-# Chạy thử nhanh (1.000 ván, ~10 giây, ~24 MB) để kiểm tra pipeline
+# Chạy thử nhanh (1.000 ván, ~10 giây, ~12 MB) để kiểm tra pipeline
 python scripts/preprocess.py `
     --pgn-dir . `
     --out-dir data/kingbase_1k `
@@ -69,7 +69,7 @@ python scripts/preprocess.py `
     --min-elo 2200 `
     --seed 42
 
-# Khuyên dùng cho train chính (30.000 ván ≈ 2.8M thế cờ, ~5.5 phút, ~720 MB)
+# Khuyên dùng cho train chính (30.000 ván ≈ 2.8M thế cờ, ~5.5 phút, ~370 MB)
 python scripts/preprocess.py `
     --pgn-dir . `
     --out-dir data/kingbase_30k `
@@ -77,7 +77,7 @@ python scripts/preprocess.py `
     --min-elo 2200 `
     --seed 42
 
-# Bản lớn hơn cho RTX 4050 (50.000 ván ≈ 4.6M thế cờ, ~9 phút, ~1.2 GB)
+# Bản lớn hơn cho RTX 4050 (50.000 ván ≈ 4.6M thế cờ, ~9 phút, ~615 MB)
 python scripts/preprocess.py `
     --pgn-dir . `
     --out-dir data/kingbase_50k `
@@ -105,7 +105,7 @@ python scripts/preprocess.py `
 
 ```text
 data/kingbase_30k/
-├── train.bin    # Mảng bản ghi nhị phân 259 B/mẫu (đọc bằng np.memmap)
+├── train.bin    # Mảng bản ghi nhị phân 133 B/mẫu (đọc bằng np.memmap)
 ├── val.bin
 ├── test.bin
 └── meta.json    # Thống kê số ván, số thế cờ, phân bố W/D/L, cấu hình lọc
@@ -143,17 +143,18 @@ def main():
         train_ds,
         batch_size=512,
         shuffle=True,
-        num_workers=4,
+        num_workers=2,         # giữ 2–4 để tiết kiệm RAM worker trên Windows
+        prefetch_factor=2,
         pin_memory=True,
         persistent_workers=True,
     )
 
     batch = next(iter(train_loader))
-    print("planes:    ", batch["planes"].shape, batch["planes"].dtype)      # (B, 51, 8, 8) float32
-    print("policy:    ", batch["policy"].shape, batch["policy"].dtype)      # (B,) int64 in [0, 4671]
-    print("wdl:       ", batch["wdl"].shape, batch["wdl"].dtype)            # (B,) int64 in {0, 1, 2}
-    print("value:     ", batch["value"].shape, batch["value"].dtype)        # (B,) float32 in {-1, 0, +1}
-    print("plies_left:", batch["plies_left"].shape, batch["plies_left"].dtype)  # (B,) float32
+    print("planes:    ", batch["planes"].shape, batch["planes"].dtype)          # (B, 51, 8, 8) float16 (2 B/elem)
+    print("policy:    ", batch["policy"].shape, batch["policy"].dtype)          # (B,) int64 -> cắm thẳng CrossEntropyLoss
+    print("wdl:       ", batch["wdl"].shape, batch["wdl"].dtype)                # (B,) int64 -> cắm thẳng CrossEntropyLoss
+    print("value:     ", batch["value"].shape, batch["value"].dtype)            # (B,) float16 -> cắm thẳng MSELoss
+    print("plies_left:", batch["plies_left"].shape, batch["plies_left"].dtype)  # (B,) float16 -> cắm thẳng MSELoss
 
 
 if __name__ == "__main__":
@@ -183,7 +184,7 @@ print(len(ds), sample["planes"].shape, sample["policy"], sample["wdl"], sample["
 │   │   ├── planes.py                  # Encode bàn cờ V1 (38) & V2 (51), bỏ is960
 │   │   └── policy_map.py              # AlphaZero 4672 move <-> index & legal_move_mask
 │   └── data/
-│       ├── storage.py                 # Định dạng nhị phân 259 B/mẫu & BufferedRecordWriter
+│       ├── storage.py                 # Định dạng nhị phân 133 B/mẫu & BufferedRecordWriter
 │       ├── preprocess.py              # Đọc 15 file ECO cân bằng, chia theo ván
 │       └── dataset.py                 # ChessDataset (PyTorch) & ChessNumpyDataset
 └── tests/
