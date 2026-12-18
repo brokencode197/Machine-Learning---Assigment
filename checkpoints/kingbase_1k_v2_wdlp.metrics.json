@@ -1,0 +1,39 @@
+{
+  "model_config": {
+    "version": "v2",
+    "head": "wdlp",
+    "channels": 16,
+    "blocks": 2
+  },
+  "training_config": {
+    "epochs": 1,
+    "learning_rate": 0.001,
+    "examples_seen": 86619,
+    "seed": 42
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_examples": 86619,
+      "validation_examples": 4427,
+      "train": {
+        "loss": 5.004614045153444,
+        "policy_loss": 3.8968202671777727,
+        "value_loss": 0.9971432899672936,
+        "value_mse": 0.6553860219678311,
+        "plies_loss": 0.11065049559331419,
+        "policy_accuracy": 0.15763285191470694,
+        "wdl_accuracy": 0.48246920421616507
+      },
+      "validation": {
+        "loss": 4.447581261685881,
+        "policy_loss": 3.3598881976341106,
+        "value_loss": 0.9675506473072285,
+        "value_mse": 0.8155727381762248,
+        "plies_loss": 0.12014242939050186,
+        "policy_accuracy": 0.17980573751976509,
+        "wdl_accuracy": 0.5100519539191326
+      }
+    }
+  ]
+}

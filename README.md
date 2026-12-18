@@ -58,31 +58,31 @@ Cài đặt bám sát **Table 3** của bài báo, **lược bỏ plane `is960`*
 
 ### Lệnh chạy Preprocessing
 
-Đặt các file `KingBaseLite2019-*.pgn` ở thư mục gốc của repo, sau đó chạy trong PowerShell (đã activate `.venv`):
+Đặt các file `KingBaseLite2019-*.pgn` trong `datasets/raw/kingbase/`, sau đó chạy từ thư mục gốc repo trong Bash (đã activate môi trường ảo):
 
-```powershell
+```bash
 # Chạy thử nhanh (1.000 ván, ~10 giây, ~12 MB) để kiểm tra pipeline
-python scripts/preprocess.py `
-    --pgn-dir . `
-    --out-dir data/kingbase_1k `
-    --max-games 1000 `
-    --min-elo 2200 `
+python scripts/preprocess.py \
+    --pgn-dir datasets/raw/kingbase \
+    --out-dir data/kingbase_1k \
+    --max-games 1000 \
+    --min-elo 2200 \
     --seed 42
 
 # Khuyên dùng cho train chính (30.000 ván ≈ 2.8M thế cờ, ~5.5 phút, ~370 MB)
-python scripts/preprocess.py `
-    --pgn-dir . `
-    --out-dir data/kingbase_30k `
-    --max-games 30000 `
-    --min-elo 2200 `
+python scripts/preprocess.py \
+    --pgn-dir datasets/raw/kingbase \
+    --out-dir data/kingbase_30k \
+    --max-games 30000 \
+    --min-elo 2200 \
     --seed 42
 
 # Bản lớn hơn cho RTX 4050 (50.000 ván ≈ 4.6M thế cờ, ~9 phút, ~615 MB)
-python scripts/preprocess.py `
-    --pgn-dir . `
-    --out-dir data/kingbase_50k `
-    --max-games 50000 `
-    --min-elo 2200 `
+python scripts/preprocess.py \
+    --pgn-dir datasets/raw/kingbase \
+    --out-dir data/kingbase_50k \
+    --max-games 50000 \
+    --min-elo 2200 \
     --seed 42
 ```
 
@@ -174,11 +174,69 @@ print(len(ds), sample["planes"].shape, sample["policy"], sample["wdl"], sample["
 
 ---
 
-## 5. Cấu trúc mã nguồn hiện tại
+## 5. Mô hình AlphaZero-FX
+
+Mạng ResNet trong starter ZIP đã được điều chỉnh để nhận trực tiếp input `v1` (38 plane) hoặc `v2` (51 plane) của dataset hiện tại. Cài PyTorch nếu môi trường chưa có:
+
+```bash
+pip install -e ".[model]"
+```
+
+Nếu dùng GPU NVIDIA, cần cài bản PyTorch hỗ trợ CUDA tương ứng với driver/GPU của máy. Kiểm tra CUDA có sẵn bằng `python -c "import torch; print(torch.cuda.is_available())"`; nếu không có, `--device auto` sẽ chọn CPU.
+
+```python
+from torch.utils.data import DataLoader
+from chessnet.data import ChessDataset
+from chessnet.models import ChessNet, NeuralPredictor
+from chessnet.training import supervised_losses
+
+dataset = ChessDataset("data/kingbase_1k", split="train", version="v2")
+batch = next(iter(DataLoader(dataset, batch_size=8)))
+
+model = ChessNet(version="v2", head="wdlp", channels=128, blocks=6)
+policy_logits, value_output = model(batch["planes"])
+loss = supervised_losses(policy_logits, value_output, batch)["loss"]
+loss.backward()
+
+predictor = NeuralPredictor(model)
+```
+
+Dùng `version="v1", head="mse"` cho baseline; `version="v2", head="wdlp"` cho FX. WDL logits theo thứ tự `loss, draw, win`, khớp nhãn trong `ChessDataset`. Predictor che các nước đi bất hợp lệ khi suy luận. ZIP không có pretrained weights; model khởi tạo ngẫu nhiên và cần huấn luyện trước khi dùng để chơi.
+
+Huấn luyện một epoch trên train split (mặc định dataset 1k, model nhỏ để chạy thử). `--precision auto` (mặc định) dùng FP16 autocast + GradScaler trên CUDA và FP32 trên CPU:
+
+Mặc định tổng loss là `0.98 × policy + 0.02 × MSE + 0.01 × WDL + 0.01 × plies`. Với head `mse`, hai thành phần WDL và plies bằng 0. Có thể chỉnh từng hệ số bằng `--policy-weight`, `--mse-weight`, `--wdl-weight`, `--plies-weight`.
+
+```bash
+python scripts/train.py \
+    --data-dir data/kingbase_1k \
+    --version v2 \
+    --head wdlp \
+    --epochs 1 \
+    --batch-size 32 \
+    --channels 16 \
+    --blocks 2 \
+    --device auto
+```
+
+Để bắt buộc dùng CUDA FP16, đặt hai tùy chọn cuối thành `--device cuda --precision fp16`; lệnh sẽ báo lỗi nếu CUDA không khả dụng.
+
+Để chạy CPU rõ ràng, dùng `--device cpu --precision fp32`. Trên CUDA, autocast dùng FP16 cho các phép toán được hỗ trợ, còn trọng số và optimizer giữ FP32 để ổn định; đây không phải checkpoint trọng số half.
+
+Checkpoint mặc định là `checkpoints/kingbase_1k_v2_wdlp.pt`; policy/MSE/WDL/plies loss và accuracy train/validation theo epoch nằm trong `checkpoints/kingbase_1k_v2_wdlp.metrics.json`. Xem metrics bằng:
+
+```bash
+python -m json.tool checkpoints/kingbase_1k_v2_wdlp.metrics.json
+```
+
+Có thể thêm `--max-batches 2 --checkpoint checkpoints/smoke.pt` để kiểm tra nhanh vài batch train và validation; metrics sẽ ở `checkpoints/smoke.metrics.json`. Đây là supervised training tối giản, không gồm AlphaZero self-play hay lịch learning-rate nâng cao.
+
+## 6. Cấu trúc mã nguồn hiện tại
 
 ```text
 ├── scripts/
-│   └── preprocess.py                  # CLI chạy preprocess PGN
+│   ├── preprocess.py                  # CLI chạy preprocess PGN
+│   └── train.py                       # CLI supervised training
 ├── src/chessnet/
 │   ├── encoding/
 │   │   ├── planes.py                  # Encode bàn cờ V1 (38) & V2 (51), bỏ is960
@@ -187,8 +245,15 @@ print(len(ds), sample["planes"].shape, sample["policy"], sample["wdl"], sample["
 │       ├── storage.py                 # Định dạng nhị phân 133 B/mẫu & BufferedRecordWriter
 │       ├── preprocess.py              # Đọc 15 file ECO cân bằng, chia theo ván
 │       └── dataset.py                 # ChessDataset (PyTorch) & ChessNumpyDataset
+│   ├── models/
+│   │   ├── blocks.py                  # ResNet residual block
+│   │   ├── network.py                 # ChessNet policy/value network
+│   │   └── predictor.py               # Legal-move-masked inference
+│   └── training/
+│       └── losses.py                  # Supervised policy/value/WDL/plies losses
 └── tests/
     ├── test_planes.py
     ├── test_policy_map.py
-    └── test_preprocess_and_dataset.py
+    ├── test_preprocess_and_dataset.py
+    └── test_network.py
 ```
