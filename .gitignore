@@ -1,7 +1,8 @@
 # Raw and processed datasets
 *.pgn
 *.pgn.zst
-/datasets/
+/datasets/preprocessed/*
+/datasets/raw/*
 /data/
 /processed/
 /shards/
