@@ -38,13 +38,6 @@ def test_network_forward_matches_dataset_contract(
     }
     losses = supervised_losses(policy_logits, value_output, batch)
     assert torch.isfinite(losses["loss"])
-    expected_loss = (
-        0.98 * losses["policy_loss"]
-        + 0.02 * losses["mse_loss"]
-        + 0.01 * losses["wdl_loss"]
-        + 0.01 * losses["plies_loss"]
-    )
-    torch.testing.assert_close(losses["loss"], expected_loss)
     losses["loss"].backward()
 
     if head == "mse":

@@ -18,7 +18,7 @@ from typing import Literal, Sequence
 import chess
 import numpy as np
 
-VersionType = Literal["v1", "v2"]
+VersionType = Literal["v1", "v2", "fx52", "lc0"]
 
 PIECE_TYPES: tuple[int, ...] = (
     chess.PAWN,
@@ -124,6 +124,10 @@ assert NUM_PLANES_V2 == 51
 
 
 def get_num_planes(version: VersionType) -> int:
+    if version == "lc0":
+        return 112
+    if version == "fx52":
+        return 52
     if version == "v1":
         return NUM_PLANES_V1
     if version == "v2":
@@ -132,6 +136,10 @@ def get_num_planes(version: VersionType) -> int:
 
 
 def get_plane_names(version: VersionType) -> tuple[str, ...]:
+    if version == "lc0":
+        return tuple(f"history_{i}_{name}" for i in range(8) for name in (*V1_PLANE_NAMES[:12], "repetition")) + ("p1_queenside", "p1_kingside", "p2_queenside", "p2_kingside", "black_to_move", "rule50", "unused", "ones")
+    if version == "fx52":
+        return V2_PLANE_NAMES[:36] + ("is960",) + V2_PLANE_NAMES[36:]
     if version == "v1":
         return V1_PLANE_NAMES
     if version == "v2":
@@ -408,7 +416,37 @@ def encode_board(
     dtype: np.dtype | type = np.float16,
 ) -> np.ndarray:
     """Encode a `chess.Board` directly into a (38, 8, 8) or (51, 8, 8) tensor."""
+    if version == "lc0":
+        return encode_lc0(board, dtype=dtype)
+    if version == "fx52":
+        x = encode_board(board, "v2", last_moves, repetition_count, dtype)
+        return np.concatenate((x[:36], np.zeros((1,8,8), dtype=dtype), x[36:]))
     raw = extract_raw_features(
         board, last_moves=last_moves, repetition_count=repetition_count
     )
     return decode_planes_from_raw(*raw, version=version, dtype=dtype)
+
+def encode_lc0(board: chess.Board, dtype=np.float16) -> np.ndarray:
+    """Classical 112-plane history representation, fixed current-player orientation.
+    Missing history is zero-filled; rule50 is normalized by 100.
+    """
+    out = np.zeros((112, 8, 8), dtype=dtype)
+    turn = board.turn
+    b = board.copy(stack=True)
+    for h in range(8):
+        for side, color in enumerate((turn, not turn)):
+            for j, piece in enumerate(PIECE_TYPES):
+                for sq in b.pieces(piece, color):
+                    sq = sq if turn else chess.square_mirror(sq)
+                    out[h*13+side*6+j, sq//8, sq%8] = 1
+        out[h*13+12] = b.is_repetition(2)
+        if not b.move_stack:
+            break
+        b.pop()
+    out[104:108] = np.asarray([board.has_queenside_castling_rights(turn),
+        board.has_kingside_castling_rights(turn), board.has_queenside_castling_rights(not turn),
+        board.has_kingside_castling_rights(not turn)], dtype=dtype)[:,None,None]
+    out[108] = not turn
+    out[109] = min(board.halfmove_clock, 100)/100
+    out[111] = 1
+    return out

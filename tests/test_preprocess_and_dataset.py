@@ -69,8 +69,8 @@ def test_preprocess_balanced_across_all_15_kingbase_files(tmp_path: Path) -> Non
     assert all(count >= 1 for count in stats.per_file_games.values())
 
     meta = load_meta(out_dir)
-    assert meta["omits_is960"] is True
-    assert meta["num_planes"] == {"v1": 38, "v2": 51}
+    assert meta["omits_is960"] is False
+    assert meta["num_planes"] == {"v1": 38, "v2": 51, "fx52":52, "lc0":112}
 
     for split in ("train", "val", "test"):
         ds_v1 = ChessNumpyDataset(out_dir, split=split, version="v1")

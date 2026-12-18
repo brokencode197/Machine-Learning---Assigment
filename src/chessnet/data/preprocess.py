@@ -35,7 +35,7 @@ from chessnet.data.storage import RECORD_DTYPE, BufferedRecordWriter
 from chessnet.encoding.planes import (
     NUM_PLANES_V1,
     NUM_PLANES_V2,
-    extract_raw_features,
+    extract_raw_features, encode_lc0,
 )
 from chessnet.encoding.policy_map import encode_move
 
@@ -175,6 +175,7 @@ def extract_game_records(
                     policy_idx,
                     wdl,
                     plies_left,
+                    np.packbits(encode_lc0(board, dtype=np.uint8)[:104].reshape(104,64), axis=1, bitorder="little").copy().view("<u8").reshape(104),
                 )
             )
 
@@ -338,8 +339,8 @@ def preprocess_pgn_dir(
     meta = {
         "created_at_seconds": round(elapsed, 2),
         "record_itemsize_bytes": RECORD_DTYPE.itemsize,
-        "num_planes": {"v1": NUM_PLANES_V1, "v2": NUM_PLANES_V2},
-        "omits_is960": True,
+        "num_planes": {"v1": NUM_PLANES_V1, "v2": NUM_PLANES_V2, "fx52":52, "lc0":112},
+        "omits_is960": False,
         "config": {
             "pgn_dir": str(pgn_dir),
             "pattern": pattern,

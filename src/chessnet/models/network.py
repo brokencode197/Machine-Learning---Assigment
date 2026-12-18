@@ -8,7 +8,7 @@ from torch import nn
 
 from chessnet.encoding.planes import VersionType, get_num_planes
 from chessnet.encoding.policy_map import POLICY_SIZE
-from chessnet.models.blocks import ResidualBlock
+from chessnet.models.blocks import ResidualBlock, MobileBlock
 
 ValueHead = Literal["mse", "wdlp"]
 
@@ -30,6 +30,9 @@ class ChessNet(nn.Module):
         head: ValueHead = "mse",
         channels: int = 128,
         blocks: int = 6,
+        backbone: str = "resnet",
+        kernel: str = "standard",
+        expansion: int = 6,
     ) -> None:
         super().__init__()
         if head not in ("mse", "wdlp"):
@@ -37,6 +40,8 @@ class ChessNet(nn.Module):
         if channels < 1 or blocks < 1:
             raise ValueError("channels and blocks must be positive")
 
+        if backbone not in ("resnet","mobilenet") or kernel not in ("standard","krb") or (backbone=="resnet" and kernel!="standard"):
+            raise ValueError("Invalid backbone/kernel combination")
         self.version = version
         self.head = head
         self.input_channels = get_num_planes(version)
@@ -47,7 +52,7 @@ class ChessNet(nn.Module):
             nn.ReLU(),
         )
         self.trunk = nn.Sequential(
-            *(ResidualBlock(channels) for _ in range(blocks))
+            *((ResidualBlock(channels) if backbone=="resnet" else MobileBlock(channels,kernel,expansion)) for _ in range(blocks))
         )
         
         self.policy = nn.Sequential(
@@ -62,11 +67,11 @@ class ChessNet(nn.Module):
             nn.BatchNorm2d(8),
             nn.ReLU(),
             nn.Flatten(),
-            nn.Linear(8 * 8 * 8, 256),
+            nn.Linear(8 * 8 * 8, 128),
             nn.ReLU(),
         )
-        self.value_out = nn.Linear(256, 1 if head == "mse" else 3)
-        self.plies_out = nn.Linear(256, 1) if head == "wdlp" else None
+        self.value_out = nn.Linear(128, 1 if head == "mse" else 3)
+        self.plies_out = nn.Linear(128, 1) if head == "wdlp" else None
 
     def forward(
         self, x: torch.Tensor
@@ -93,7 +98,7 @@ class ChessNet(nn.Module):
             raise RuntimeError("WDLP head is missing its plies output layer")
         return policy_logits, WDLPOutput(
             wdl_logits=value_output,
-            plies_left=self.plies_out(latent).squeeze(1),
+            plies_left=torch.nn.functional.softplus(self.plies_out(latent).squeeze(1)),
         )
 
 
@@ -110,5 +115,6 @@ def build_model(
     head: ValueHead = "mse",
     channels: int = 128,
     blocks: int = 6,
+    backbone: str = "resnet", kernel: str = "standard", expansion: int = 6,
 ) -> ChessNet:
-    return ChessNet(version=version, head=head, channels=channels, blocks=blocks)
+    return ChessNet(version=version, head=head, channels=channels, blocks=blocks, backbone=backbone, kernel=kernel, expansion=expansion)
