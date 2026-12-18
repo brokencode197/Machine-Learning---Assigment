@@ -1,0 +1,32 @@
+# Large raw & processed chess data
+*.pgn
+*.pgn.zst
+data/
+processed/
+shards/
+
+# Checkpoints & experiment artifacts
+checkpoints/
+runs/
+wandb/
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

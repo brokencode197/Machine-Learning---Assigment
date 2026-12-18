@@ -1,0 +1,18 @@
+# Core chess & numerical processing
+python-chess>=1.10.0
+numpy>=1.26.0
+tqdm>=4.66.0
+pyyaml>=6.0.1
+
+# Evaluation, interpretability & visualization
+matplotlib>=3.8.0
+pandas>=2.2.0
+captum>=0.7.0
+tensorboard>=2.16.0
+
+# Testing & packaging
+pytest>=8.0.0
+setuptools>=69.0.0
+
+# uv pip install --python .venv\Scripts\python.exe torch --index-url https://download.pytorch.org/whl/cu124
+torch>=2.5.0

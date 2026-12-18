@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chessnet"
+version = "0.1.0"
+description = "PyTorch reproduction & extensions of AlphaVile / AlphaZero-FX (arXiv:2304.14918v2)"
+requires-python = ">=3.10"
+dependencies = [
+    "python-chess>=1.10.0",
+    "numpy>=1.24.0",
+    "tqdm>=4.66.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
