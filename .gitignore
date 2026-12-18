@@ -1,14 +1,14 @@
-# Large raw & processed chess data
+# Large raw & processed chess data (root-level only, so src/chessnet/data/ stays tracked)
 *.pgn
 *.pgn.zst
-data/
-processed/
-shards/
+/data/
+/processed/
+/shards/
 
 # Checkpoints & experiment artifacts
-checkpoints/
-runs/
-wandb/
+/checkpoints/
+/runs/
+/wandb/
 *.pt
 *.pth
 *.onnx

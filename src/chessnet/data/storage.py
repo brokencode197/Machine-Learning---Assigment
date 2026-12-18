@@ -1,0 +1,146 @@
+"""Compact binary record format for chess positions.
+
+Each position is stored as a fixed 259-byte record containing all canonical
+bitboards, scalar flags, raw integer features, and training targets.
+This single representation reconstructs BOTH:
+- Input V1.0 (38 planes, without `is960`)
+- Input V2.0 (51 planes, without `is960`)
+without duplicating preprocessed files on disk.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from chessnet.encoding.planes import VersionType, decode_planes_from_raw
+
+# 259 bytes per position (~259 MB per 1M positions)
+RECORD_DTYPE = np.dtype(
+    [
+        ("bitboards", "<u8", (30,)),   # 240 B: P1(6), P2(6), EP(1), Last8(16), Checkers(1)
+        ("flags", "u1"),               # 1 B: rep1, rep2, is_white, castling(4), ocb
+        ("fullmove", "<u2"),           # 2 B: UCI fullmove number
+        ("halfmove", "u1"),            # 1 B: FEN halfmove clock (no-progress)
+        ("p1_mat_count", "i1", (5,)),  # 5 B: P1 count {P, N, B, R, Q}
+        ("p1_mat_diff", "i1", (5,)),   # 5 B: P1 - P2 count {P, N, B, R, Q}
+        ("policy", "<u2"),             # 2 B: AlphaZero move index in [0, 4671]
+        ("wdl", "u1"),                 # 1 B: 0=Loss, 1=Draw, 2=Win (P1 perspective)
+        ("plies_left", "<u2"),         # 2 B: remaining half-moves until game end
+    ]
+)
+
+assert RECORD_DTYPE.itemsize == 259
+
+
+def decode_record(
+    rec: np.void,
+    version: VersionType = "v2",
+    ply_scale: float = 100.0,
+    max_ply_norm: float = 2.0,
+) -> dict[str, np.ndarray | int | float]:
+    """Decode one `RECORD_DTYPE` element into input planes and training targets."""
+    planes = decode_planes_from_raw(
+        bitboards=rec["bitboards"],
+        flags=int(rec["flags"]),
+        fullmove_number=int(rec["fullmove"]),
+        halfmove_clock=int(rec["halfmove"]),
+        p1_mat_count=rec["p1_mat_count"],
+        p1_mat_diff=rec["p1_mat_diff"],
+        version=version,
+    )
+    wdl = int(rec["wdl"])
+    value = float(wdl - 1)  # 0 -> -1.0 (Loss), 1 -> 0.0 (Draw), 2 -> +1.0 (Win)
+    raw_plies = float(rec["plies_left"])
+    plies_target = (
+        float(min(raw_plies / ply_scale, max_ply_norm))
+        if ply_scale > 0
+        else raw_plies
+    )
+    return {
+        "planes": planes,
+        "policy": int(rec["policy"]),
+        "wdl": wdl,
+        "value": value,
+        "plies_left": plies_target,
+    }
+
+
+def open_split_memmap(data_dir: str | Path, split: str) -> np.memmap:
+    """Open `<data_dir>/<split>.bin` as a read-only zero-RAM-overhead memmap."""
+    bin_path = Path(data_dir) / f"{split}.bin"
+    if not bin_path.exists():
+        raise FileNotFoundError(f"Split file not found: {bin_path}")
+    file_size = bin_path.stat().st_size
+    if file_size == 0:
+        return np.empty(0, dtype=RECORD_DTYPE)  # type: ignore[return-value]
+    if file_size % RECORD_DTYPE.itemsize != 0:
+        raise ValueError(
+            f"Corrupt split file {bin_path}: size {file_size} not divisible by {RECORD_DTYPE.itemsize}"
+        )
+    count = file_size // RECORD_DTYPE.itemsize
+    return np.memmap(bin_path, dtype=RECORD_DTYPE, mode="r", shape=(count,))
+
+
+def load_meta(data_dir: str | Path) -> dict[str, Any]:
+    """Load `meta.json` produced by `preprocess.py`."""
+    meta_path = Path(data_dir) / "meta.json"
+    with meta_path.open("r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+class BufferedRecordWriter:
+    """Writes `RECORD_DTYPE` entries to a binary file with optional in-buffer shuffling."""
+
+    def __init__(
+        self,
+        path: Path,
+        buffer_size: int = 65536,
+        shuffle_seed: int | None = None,
+    ) -> None:
+        self.path = path
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._fp = path.open("wb")
+        self._buf = np.empty(buffer_size, dtype=RECORD_DTYPE)
+        self._buf_len = 0
+        self._rng = (
+            np.random.default_rng(shuffle_seed) if shuffle_seed is not None else None
+        )
+        self.total_written = 0
+
+    def append_many(self, records: np.ndarray) -> None:
+        n = len(records)
+        if n == 0:
+            return
+        idx = 0
+        while idx < n:
+            space = len(self._buf) - self._buf_len
+            take = min(space, n - idx)
+            self._buf[self._buf_len : self._buf_len + take] = records[idx : idx + take]
+            self._buf_len += take
+            idx += take
+            if self._buf_len == len(self._buf):
+                self.flush()
+
+    def flush(self) -> None:
+        if self._buf_len == 0:
+            return
+        view = self._buf[: self._buf_len]
+        if self._rng is not None:
+            self._rng.shuffle(view)
+        self._fp.write(view.tobytes())
+        self.total_written += self._buf_len
+        self._buf_len = 0
+
+    def close(self) -> None:
+        self.flush()
+        self._fp.close()
+
+    def __enter__(self) -> "BufferedRecordWriter":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
