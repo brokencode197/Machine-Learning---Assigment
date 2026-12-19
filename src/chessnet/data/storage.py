@@ -66,6 +66,51 @@ GAME_RECORD_DTYPE = np.dtype([
     *RECORD_DTYPE.descr[1:],
 ])
 
+PACKED_GAME_STORAGE_FORMAT = "npy_game_order_packed4_csr_legal_v1"
+PACKED_GAME_RECORD_DTYPE = np.dtype([
+    ("board_packed", "u1", (32,)),
+    ("history_length", "u1"),
+    *RECORD_DTYPE.descr[1:],
+])
+
+assert GAME_RECORD_DTYPE.itemsize == 135
+assert PACKED_GAME_RECORD_DTYPE.itemsize == 71
+
+
+def pack_bitboards_4bit(bitboards: np.ndarray) -> np.ndarray:
+    """Pack `(..., 12)` uint64 bitboards into `(..., 32)` uint8 (4 bits per square).
+
+    Each square nibble stores `0` for empty, or `1..12` for piece plane index `0..11` + 1.
+    Even squares occupy the low nibble; odd squares occupy the high nibble.
+    """
+    bb = np.ascontiguousarray(bitboards, dtype="<u8")
+    orig_shape = bb.shape[:-1]
+    flat = bb.reshape(-1, 12)
+    n = flat.shape[0]
+    bits = np.unpackbits(flat.view(np.uint8), axis=1, bitorder="little").reshape(n, 12, 64)
+    codes = np.zeros((n, 64), dtype=np.uint8)
+    for plane_idx in range(12):
+        codes += bits[:, plane_idx, :] * np.uint8(plane_idx + 1)
+    packed = (codes[:, 0::2] | (codes[:, 1::2] << 4)).astype(np.uint8, copy=False)
+    return packed.reshape(*orig_shape, 32)
+
+
+def unpack_bitboards_4bit(packed: np.ndarray) -> np.ndarray:
+    """Unpack `(..., 32)` uint8 (4 bits per square) back to `(..., 12)` uint64 bitboards."""
+    arr = np.asarray(packed, dtype=np.uint8)
+    orig_shape = arr.shape[:-1]
+    flat = arr.reshape(-1, 32)
+    n = flat.shape[0]
+    codes = np.empty((n, 64), dtype=np.uint8)
+    codes[:, 0::2] = flat & 0x0F
+    codes[:, 1::2] = flat >> 4
+    bits = np.zeros((n, 12, 64), dtype=np.uint8)
+    for plane_idx in range(12):
+        bits[:, plane_idx, :] = (codes == (plane_idx + 1))
+    packed_bytes = np.packbits(bits, axis=2, bitorder="little")
+    bb = np.ascontiguousarray(packed_bytes).view("<u8").reshape(n, 12)
+    return bb.reshape(*orig_shape, 12)
+
 
 def flip_player(bitboards: np.ndarray) -> np.ndarray:
     """Mirror ranks and exchange the two six-piece groups (an involution)."""
@@ -241,7 +286,10 @@ class ShardedSplitReader:
         records, local, legal = self._locate(idx)
         rec = records[local]
         length = int(rec["history_length"]) if version == "lc0" else 1
-        boards = records["board_bb"][local + 1 - length : local + 1][::-1]
+        if "board_packed" in records.dtype.names:
+            boards = unpack_bitboards_4bit(records["board_packed"][local + 1 - length : local + 1][::-1])
+        else:
+            boards = records["board_bb"][local + 1 - length : local + 1][::-1]
         if not (int(rec["flags"]) & 4):
             boards = flip_player(boards)
         if version == "lc0" and length < 8:
@@ -260,12 +308,16 @@ class ShardedSplitWriter:
         shard_size: int = 65536,
         shuffle_seed: int | None = None,
         game_order: bool = False,
+        compact_board: bool = False,
     ) -> None:
         if shard_size < 1:
             raise ValueError(f"shard_size must be >= 1, got {shard_size}")
+        if compact_board and not game_order:
+            raise ValueError("compact_board requires game_order=True")
         self.split_dir = split_dir
         self.split_dir.mkdir(parents=True, exist_ok=True)
         self.game_order = game_order
+        self.compact_board = compact_board
         self.shard_size = shard_size
         self._rng = (
             np.random.default_rng(shuffle_seed) if shuffle_seed is not None and not game_order else None
@@ -294,12 +346,17 @@ class ShardedSplitWriter:
             # Whole games stay together, including games longer than the shard target.
             if self._buf_count + n > self.shard_size:
                 self.flush()
-            compact = np.empty(n, dtype=GAME_RECORD_DTYPE)
+            out_dtype = PACKED_GAME_RECORD_DTYPE if self.compact_board else GAME_RECORD_DTYPE
+            compact = np.empty(n, dtype=out_dtype)
             for name in RECORD_DTYPE.names[1:]:
                 compact[name] = records[name]
-            compact["board_bb"] = records["history_bb"][:, 0]
+            board_bb = records["history_bb"][:, 0].copy()
             black = (records["flags"] & 4) == 0
-            compact["board_bb"][black] = flip_player(compact["board_bb"][black])
+            board_bb[black] = flip_player(board_bb[black])
+            if self.compact_board:
+                compact["board_packed"] = pack_bitboards_4bit(board_bb)
+            else:
+                compact["board_bb"] = board_bb
             compact["history_length"] = np.minimum(np.arange(1, n + 1), 8)
             self._rec_buf.append(compact)
             self._legal_chunks.extend(legal_lists)

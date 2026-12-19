@@ -22,6 +22,8 @@ from chessnet.data.storage import (
     RECORD_DTYPE,
     GAME_RECORD_DTYPE,
     GAME_STORAGE_FORMAT,
+    PACKED_GAME_RECORD_DTYPE,
+    PACKED_GAME_STORAGE_FORMAT,
     STORAGE_FORMAT,
     ShardedSplitReader,
     decode_record,
@@ -64,9 +66,15 @@ class ChessNumpyDataset:
         self.num_planes = get_num_planes(version)
 
         meta = load_meta(self.data_dir)
-        self.game_order = meta.get("storage_format") == GAME_STORAGE_FORMAT
-        record_dtype = GAME_RECORD_DTYPE if self.game_order else RECORD_DTYPE
-        if meta.get("storage_format") not in (STORAGE_FORMAT, GAME_STORAGE_FORMAT) or (
+        fmt = meta.get("storage_format")
+        self.game_order = fmt in (GAME_STORAGE_FORMAT, PACKED_GAME_STORAGE_FORMAT)
+        if fmt == PACKED_GAME_STORAGE_FORMAT:
+            record_dtype = PACKED_GAME_RECORD_DTYPE
+        elif fmt == GAME_STORAGE_FORMAT:
+            record_dtype = GAME_RECORD_DTYPE
+        else:
+            record_dtype = RECORD_DTYPE
+        if fmt not in (STORAGE_FORMAT, GAME_STORAGE_FORMAT, PACKED_GAME_STORAGE_FORMAT) or (
             meta.get("record_itemsize_bytes") != record_dtype.itemsize
         ):
             raise ValueError(

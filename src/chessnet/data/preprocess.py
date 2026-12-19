@@ -43,6 +43,8 @@ from chessnet.data.storage import (
     DATASET_VERSION,
     GAME_STORAGE_FORMAT,
     GAME_RECORD_DTYPE,
+    PACKED_GAME_STORAGE_FORMAT,
+    PACKED_GAME_RECORD_DTYPE,
     RECORD_DTYPE,
     STORAGE_FORMAT,
     ShardedSplitWriter,
@@ -452,8 +454,11 @@ def preprocess_pgn_dir(
     shard_size: int = 65536,
     show_progress: bool = True,
     game_order: bool = False,
+    compact_board: bool = False,
 ) -> PreprocessStats:
     """Process PGN files into NPY-sharded `train/`, `val/`, `test/` and `metadata.json`."""
+    if compact_board:
+        game_order = True
     if not (0.0 < train_ratio < 1.0 and 0.0 <= val_ratio < 1.0 and train_ratio + val_ratio <= 1.0):
         raise ValueError("Invalid split ratios: require train_ratio + val_ratio <= 1.0")
     if sampling not in ("reservoir", "first"):
@@ -479,9 +484,9 @@ def preprocess_pgn_dir(
     t0 = time.perf_counter()
 
     with (
-        ShardedSplitWriter(out_dir / "train", shard_size=shard_size, game_order=game_order, shuffle_seed=seed + 1) as w_train,
-        ShardedSplitWriter(out_dir / "val", shard_size=shard_size, game_order=game_order, shuffle_seed=seed + 2) as w_val,
-        ShardedSplitWriter(out_dir / "test", shard_size=shard_size, game_order=game_order, shuffle_seed=seed + 3) as w_test,
+        ShardedSplitWriter(out_dir / "train", shard_size=shard_size, game_order=game_order, compact_board=compact_board, shuffle_seed=seed + 1) as w_train,
+        ShardedSplitWriter(out_dir / "val", shard_size=shard_size, game_order=game_order, compact_board=compact_board, shuffle_seed=seed + 2) as w_val,
+        ShardedSplitWriter(out_dir / "test", shard_size=shard_size, game_order=game_order, compact_board=compact_board, shuffle_seed=seed + 3) as w_test,
     ):
         writers = {"train": w_train, "val": w_val, "test": w_test}
         pbar = tqdm(
@@ -623,9 +628,17 @@ def preprocess_pgn_dir(
         "dataset_version": DATASET_VERSION,
         "dataset_id": uuid.uuid4().hex,
         "created_at_seconds": round(elapsed, 2),
-        "storage_format": GAME_STORAGE_FORMAT if game_order else STORAGE_FORMAT,
+        "storage_format": (
+            PACKED_GAME_STORAGE_FORMAT
+            if compact_board
+            else (GAME_STORAGE_FORMAT if game_order else STORAGE_FORMAT)
+        ),
         "shard_size": shard_size,
-        "record_itemsize_bytes": (GAME_RECORD_DTYPE if game_order else RECORD_DTYPE).itemsize,
+        "record_itemsize_bytes": (
+            PACKED_GAME_RECORD_DTYPE
+            if compact_board
+            else (GAME_RECORD_DTYPE if game_order else RECORD_DTYPE)
+        ).itemsize,
         "total_size_bytes": total_size_bytes,
         "policy_mapping_version": POLICY_MAPPING_VERSION,
         "input_representations": {
@@ -740,6 +753,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--val-ratio", type=float, default=0.05, help="Fraction of games for val split")
     p.add_argument("--seed", type=int, default=42, help="Random seed for sampling, split, and shard shuffling")
     p.add_argument("--game-order", action="store_true", help="Store each board once and reconstruct history at load time")
+    p.add_argument(
+        "--compact-board",
+        action="store_true",
+        help="Pack each board as 4 bits/square (32 B instead of 96 B bitboard); implies --game-order",
+    )
     p.add_argument("--shard-size", type=int, default=65536, help="Positions per NPY shard")
     return p
 
@@ -765,6 +783,7 @@ def main() -> None:
         seed=args.seed,
         shard_size=args.shard_size,
         game_order=args.game_order,
+        compact_board=args.compact_board,
     )
     total_mb = sum(sp.size_bytes for sp in stats.splits.values()) / (1024 * 1024)
     print(
