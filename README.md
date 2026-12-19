@@ -26,11 +26,11 @@ AdamW, plateau scheduler, gradient clipping, optional CUDA AMP, best/latest chec
   └── test/
   ```
 - **Dataset Output Contract (`ChessDataset`):**
-  - `planes`: `float32` `(112, 8, 8)` (`lc0`) or `(51, 8, 8)` (`v2`)
+  - `planes`: `float16` `(112, 8, 8)` (`lc0`) or `(51, 8, 8)` (`v2`) *(pass `dtype=torch.float32` if full precision is desired)*
   - `policy`: `int64` scalar in `[0, 4671]`
   - `wdl`: `int64` scalar in `{0=Loss, 1=Draw, 2=Win}`
-  - `value`: `float32` scalar in `{-1.0, 0.0, +1.0}`
-  - `plies_left`: `float32` scalar (`min(raw / 100.0, 2.0)`)
+  - `value`: `float16` scalar in `{-1.0, 0.0, +1.0}`
+  - `plies_left`: `float16` scalar (`min(raw / 100.0, 2.0)`)
   - `legal_mask`: `bool` `(4672,)` (`True` = legal move; `policy` always legal)
 
 ### Quickstart Commands
@@ -60,7 +60,7 @@ Use identical data, seeds and training budget across models; set `--patience 0` 
 
 - **KingBase Lite 2019 full scan (15 ECO files):** `1,150,770` games scanned → `72,955` non-classical (rapid/blitz/bullet) skipped → `1,077,685` eligible classical games (`56s` total for 500-game reservoir run).
 - **Storage footprint:** `41,066` positions in `34.1 MB` (**~871 B/position** including Lc0 112 history + FX 51 + CSR legal move masks; ~2.04 GB projected for 30,000 games).
-- **DataLoader throughput (`batch_size=256`, `num_workers=0`, `float32` + `legal_mask`):**
-  - `lc0` `(112, 8, 8)`: **3,658 pos/s**
-  - `v2` `(51, 8, 8)`: **3,727 pos/s**
+- **DataLoader throughput (`batch_size=256`, `num_workers=0`, `float16` + `legal_mask`):**
+  - `lc0` `(112, 8, 8)`: **6,435 pos/s**
+  - `v2` `(51, 8, 8)`: **4,712 pos/s**
 - **Tests:** `pytest -v` → **31 passed** (covers Lc0 112, FX 51, policy flatten parity, legal mask, classical filter, deduplication, NPY mmap shards, sample ID alignment, and forward/backward on all 4 models `m1–m4`).

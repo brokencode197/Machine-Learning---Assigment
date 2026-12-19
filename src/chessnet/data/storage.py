@@ -65,7 +65,7 @@ def decode_record(
     version: VersionType = "v2",
     ply_scale: float = 100.0,
     max_ply_norm: float = 2.0,
-    dtype: np.dtype | type = np.float32,
+    dtype: np.dtype | type = np.float16,
     legal_indices: np.ndarray | None = None,
 ) -> dict[str, Any]:
     """Decode one `RECORD_DTYPE` element into input planes, labels, and optional legal mask."""

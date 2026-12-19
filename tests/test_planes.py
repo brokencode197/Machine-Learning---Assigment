@@ -35,9 +35,9 @@ def test_shapes_and_value_bounds() -> None:
     v2 = encode_board(board, version="v2")
     lc0 = encode_board(board, version="lc0")
 
-    assert v1.shape == (38, 8, 8) and v1.dtype == np.float32
-    assert v2.shape == (51, 8, 8) and v2.dtype == np.float32
-    assert lc0.shape == (112, 8, 8) and lc0.dtype == np.float32
+    assert v1.shape == (38, 8, 8) and v1.dtype == np.float16
+    assert v2.shape == (51, 8, 8) and v2.dtype == np.float16
+    assert lc0.shape == (112, 8, 8) and lc0.dtype == np.float16
 
     for arr in (v1, v2, lc0):
         assert np.all(np.isfinite(arr))
@@ -86,7 +86,7 @@ def test_lc0_112_plane_order_history_and_auxiliary() -> None:
     assert np.all(xa[106] == 1.0)  # Black queenside = True
     assert np.all(xa[107] == 0.0)  # Black kingside = False
     assert np.all(xa[108] == 0.0)  # White to move
-    assert np.allclose(xa[109], 0.37, atol=1e-6)
+    assert np.allclose(xa[109], 0.37, atol=1e-3)
 
 
 def test_lc0_and_fx51_share_exact_board_coordinates() -> None:
