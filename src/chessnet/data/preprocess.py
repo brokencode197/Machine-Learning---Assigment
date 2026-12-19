@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 from collections import deque
 from dataclasses import asdict, dataclass, field
+import uuid
 import hashlib
 import json
 import math
@@ -40,6 +41,8 @@ from tqdm import tqdm
 
 from chessnet.data.storage import (
     DATASET_VERSION,
+    GAME_STORAGE_FORMAT,
+    GAME_RECORD_DTYPE,
     RECORD_DTYPE,
     STORAGE_FORMAT,
     ShardedSplitWriter,
@@ -208,6 +211,8 @@ def extract_game_samples(
 
     Returns None if the game has fewer than `min_plies` moves or contains an illegal move.
     """
+    if game.errors:
+        return None
     moves = list(game.mainline_moves())
     total_plies = len(moves)
     if total_plies < min_plies:
@@ -446,6 +451,7 @@ def preprocess_pgn_dir(
     seed: int = 42,
     shard_size: int = 65536,
     show_progress: bool = True,
+    game_order: bool = False,
 ) -> PreprocessStats:
     """Process PGN files into NPY-sharded `train/`, `val/`, `test/` and `metadata.json`."""
     if not (0.0 < train_ratio < 1.0 and 0.0 <= val_ratio < 1.0 and train_ratio + val_ratio <= 1.0):
@@ -453,11 +459,18 @@ def preprocess_pgn_dir(
     if sampling not in ("reservoir", "first"):
         raise ValueError(f"Unknown sampling method: {sampling!r}. Use 'reservoir' or 'first'.")
 
+    if game_order and (sample_rate != 1 or skip_opening_plies != 0):
+        raise ValueError("Game-order storage needs every ply for history reconstruction")
+
     pgn_files = sorted(pgn_dir.glob(pattern))
     if not pgn_files:
         raise FileNotFoundError(f"No PGN files matching {pattern!r} in {pgn_dir}")
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    if any((out_dir / name).exists() for name in ("train", "val", "test", "metadata.json", "meta.json")):
+        raise FileExistsError(f"Dataset files already exist in {out_dir}. Choose a new output directory.")
+    # Claim the destination before opening any writers, including concurrent runs.
+    (out_dir / "train").mkdir()
     quotas = _allocate_file_quotas(pgn_files, max_games)
     rng = np.random.default_rng(seed)
     stats = PreprocessStats()
@@ -466,9 +479,9 @@ def preprocess_pgn_dir(
     t0 = time.perf_counter()
 
     with (
-        ShardedSplitWriter(out_dir / "train", shard_size=shard_size, shuffle_seed=seed + 1) as w_train,
-        ShardedSplitWriter(out_dir / "val", shard_size=shard_size, shuffle_seed=seed + 2) as w_val,
-        ShardedSplitWriter(out_dir / "test", shard_size=shard_size, shuffle_seed=seed + 3) as w_test,
+        ShardedSplitWriter(out_dir / "train", shard_size=shard_size, game_order=game_order, shuffle_seed=seed + 1) as w_train,
+        ShardedSplitWriter(out_dir / "val", shard_size=shard_size, game_order=game_order, shuffle_seed=seed + 2) as w_val,
+        ShardedSplitWriter(out_dir / "test", shard_size=shard_size, game_order=game_order, shuffle_seed=seed + 3) as w_test,
     ):
         writers = {"train": w_train, "val": w_val, "test": w_test}
         pbar = tqdm(
@@ -493,7 +506,10 @@ def preprocess_pgn_dir(
                 return False
 
             if res is None:
-                stats.skipped_short += 1
+                if game.errors:
+                    stats.skipped_corrupt += 1
+                else:
+                    stats.skipped_short += 1
                 return False
 
             arr, legal_lists, game_hash = res
@@ -605,10 +621,11 @@ def preprocess_pgn_dir(
     elapsed = time.perf_counter() - t0
     meta = {
         "dataset_version": DATASET_VERSION,
+        "dataset_id": uuid.uuid4().hex,
         "created_at_seconds": round(elapsed, 2),
-        "storage_format": STORAGE_FORMAT,
+        "storage_format": GAME_STORAGE_FORMAT if game_order else STORAGE_FORMAT,
         "shard_size": shard_size,
-        "record_itemsize_bytes": RECORD_DTYPE.itemsize,
+        "record_itemsize_bytes": (GAME_RECORD_DTYPE if game_order else RECORD_DTYPE).itemsize,
         "total_size_bytes": total_size_bytes,
         "policy_mapping_version": POLICY_MAPPING_VERSION,
         "input_representations": {
@@ -722,6 +739,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--train-ratio", type=float, default=0.90, help="Fraction of games for train split")
     p.add_argument("--val-ratio", type=float, default=0.05, help="Fraction of games for val split")
     p.add_argument("--seed", type=int, default=42, help="Random seed for sampling, split, and shard shuffling")
+    p.add_argument("--game-order", action="store_true", help="Store each board once and reconstruct history at load time")
     p.add_argument("--shard-size", type=int, default=65536, help="Positions per NPY shard")
     return p
 
@@ -746,6 +764,7 @@ def main() -> None:
         val_ratio=args.val_ratio,
         seed=args.seed,
         shard_size=args.shard_size,
+        game_order=args.game_order,
     )
     total_mb = sum(sp.size_bytes for sp in stats.splits.values()) / (1024 * 1024)
     print(

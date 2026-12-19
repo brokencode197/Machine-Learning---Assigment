@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from itertools import islice
 from pathlib import Path
 import sys
+import time
 
 import torch
+import yaml
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
@@ -18,6 +21,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from chessnet.data.dataset import ChessDataset
+from chessnet.data.storage import load_meta
 from chessnet.models import ChessNet, WDLPOutput
 from chessnet.training import supervised_losses
 
@@ -29,7 +33,7 @@ def _run_epoch(
     optimizer: torch.optim.Optimizer | None,
     max_batches: int | None,
     description: str,
-    weights=(1.0, 0.01, 0.01),
+    weights,
     scaler=None,
 ) -> tuple[dict[str, float], int]:
     training = optimizer is not None
@@ -53,6 +57,9 @@ def _run_epoch(
     top5 = 0
     ply_mae = 0.0
 
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(device)
+    started = time.perf_counter()
     for batch in progress:
         batch = {
             name: tensor.to(device, non_blocking=device.type == "cuda")
@@ -79,14 +86,12 @@ def _run_epoch(
 
         batch_size = int(batch["policy"].shape[0])
         examples += batch_size
-        top5 += int((policy_logits.topk(5, dim=1).indices == batch["policy"][:,None]).any(dim=1).sum())
+        top5 += int(metrics["policy_top5_correct"])
         if isinstance(value_output, WDLPOutput):
             ply_mae += float((value_output.plies_left.detach().float()-batch["plies_left"].float()).abs().sum())*100
         for name in metric_names:
             totals[name] += float(metrics[name].detach()) * batch_size
-        policy_correct += int(
-            (policy_logits.argmax(dim=1) == batch["policy"]).sum().item()
-        )
+        policy_correct += int(metrics["policy_top1_correct"])
         if model.head == "wdlp":
             if not isinstance(value_output, WDLPOutput):
                 raise TypeError("WDLP model returned a non-WDLP value output")
@@ -101,6 +106,9 @@ def _run_epoch(
     if examples == 0:
         raise ValueError(f"No batches processed for {description}")
     averages = {name: total / examples for name, total in totals.items()}
+    averages["positions_per_second"] = examples / (time.perf_counter() - started)
+    if device.type == "cuda":
+        averages["peak_allocated_mib"] = torch.cuda.max_memory_allocated(device) / 2**20
     averages["policy_top5"] = top5 / examples
     averages["plies_mae_clipped"] = ply_mae / examples
     averages["policy_accuracy"] = policy_correct / examples
@@ -127,11 +135,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Train ChessNet on the train split of a preprocessed dataset."
     )
-    parser.add_argument("--data-dir", type=Path, default=Path("data/kingbase_1k"))
+    parser.add_argument("--config", type=Path, help="YAML experiment settings, overridden by CLI options")
+    parser.add_argument("--data-dir", type=Path, default=Path("datasets/processed/experiment_30k"))
     parser.add_argument("--model", choices=("m1","m2","m3","m4"), default="m1")
     parser.add_argument("--head", choices=("wdlp",), default="wdlp")
-    parser.add_argument("--epochs", type=_positive_int, default=1)
-    parser.add_argument("--batch-size", type=_positive_int, default=32)
+    parser.add_argument("--epochs", type=_positive_int, default=10)
+    parser.add_argument("--batch-size", type=_positive_int, default=256)
     parser.add_argument("--channels", type=_positive_int, default=96)
     parser.add_argument("--blocks", type=_positive_int, default=6)
     parser.add_argument("--learning-rate", type=_positive_float, default=1e-3)
@@ -144,8 +153,9 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
     )
+    parser.add_argument("--policy-weight", type=float, default=0.988)
     parser.add_argument("--value-weight", type=float, default=0.01)
-    parser.add_argument("--plies-weight", type=float, default=0.01)
+    parser.add_argument("--plies-weight", type=float, default=0.002)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--amp", action="store_true")
     parser.add_argument("--evaluate-test", action="store_true", help="Evaluate held-out test only after tuning")
@@ -215,14 +225,17 @@ def train(args: argparse.Namespace) -> None:
         f"{len(val_dataset):,} from {args.data_dir} "
         f"on {device} ({args.version}, {args.head})"
     )
-    if min(args.value_weight, args.plies_weight, args.weight_decay) < 0:
+    if min(args.policy_weight, args.value_weight, args.plies_weight, args.weight_decay) < 0:
         raise ValueError("Weights must be nonnegative")
-    weights = (1.0, args.value_weight, args.plies_weight)
+    weights = (args.policy_weight, args.value_weight, args.plies_weight)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.5, patience=2)
     scaler = torch.cuda.amp.GradScaler() if args.amp and device.type == "cuda" else None
     config = dict(version=args.version, head=args.head, channels=96, blocks=6,
                   backbone="mobilenet", kernel=kernel, expansion=6)
-    run_config = dict(model=args.model, seed=args.seed, weights=weights,
+    metadata = json.dumps(load_meta(args.data_dir), sort_keys=True).encode()
+    run_config = dict(policy_objective="legal_masked_ce_v1",
+                      dataset_metadata_sha256=hashlib.sha256(metadata).hexdigest(),
+                      model=args.model, seed=args.seed, weights=weights,
                       data_dir=str(args.data_dir.resolve()), batch_size=args.batch_size,
                       learning_rate=args.learning_rate, weight_decay=args.weight_decay,
                       amp=args.amp, max_batches=args.max_batches)
@@ -285,7 +298,24 @@ def train(args: argparse.Namespace) -> None:
 
 def main() -> None:
     parser = _build_arg_parser()
-    args = parser.parse_args()
+    config_parser = argparse.ArgumentParser(add_help=False)
+    config_parser.add_argument("--config", type=Path)
+    config_args, _ = config_parser.parse_known_args()
+    defaults = []
+    if config_args.config is not None:
+        try:
+            settings = yaml.safe_load(config_args.config.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError) as exc:
+            parser.error(str(exc))
+        supported = {"model", "epochs", "batch_size", "patience", "learning_rate",
+                     "weight_decay", "policy_weight", "value_weight", "plies_weight", "seed", "data_dir"}
+        if not isinstance(settings, dict):
+            parser.error("--config expects a YAML mapping")
+        for key, value in settings.items():
+            if key not in supported:
+                parser.error(f"Unsupported experiment setting: {key}")
+            defaults.append(f"--{key.replace('_', '-')}={value}")
+    args = parser.parse_args([*defaults, *sys.argv[1:]])
     if args.checkpoint is None:
         args.checkpoint = Path(f"checkpoints/{args.model}_seed{args.seed}.pt")
     train(args)

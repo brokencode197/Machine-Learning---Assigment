@@ -59,6 +59,18 @@ RECORD_DTYPE = np.dtype(
 
 assert RECORD_DTYPE.itemsize == 806
 
+GAME_STORAGE_FORMAT = "npy_game_order_bitboard_csr_legal_v1"
+GAME_RECORD_DTYPE = np.dtype([
+    ("board_bb", "<u8", (12,)),
+    ("history_length", "u1"),
+    *RECORD_DTYPE.descr[1:],
+])
+
+
+def flip_player(bitboards: np.ndarray) -> np.ndarray:
+    """Mirror ranks and exchange the two six-piece groups (an involution)."""
+    return np.concatenate((bitboards[..., 6:], bitboards[..., :6]), axis=-1).byteswap()
+
 
 def decode_record(
     rec: np.void,
@@ -67,11 +79,14 @@ def decode_record(
     max_ply_norm: float = 2.0,
     dtype: np.dtype | type = np.float32,
     legal_indices: np.ndarray | None = None,
+    history_bb: np.ndarray | None = None,
 ) -> dict[str, Any]:
     """Decode one `RECORD_DTYPE` element into input planes, labels, and optional legal mask."""
+    if history_bb is None:
+        history_bb = rec["history_bb"]
     if version == "lc0":
         planes = decode_lc0_from_raw(
-            history_bb=rec["history_bb"],
+            history_bb=history_bb,
             history_reps=int(rec["history_reps"]),
             flags=int(rec["flags"]),
             halfmove_clock=int(rec["halfmove"]),
@@ -79,7 +94,7 @@ def decode_record(
         )
     else:
         planes = decode_planes_from_raw(
-            pieces_bb=rec["history_bb"][0],
+            pieces_bb=history_bb[0],
             ep_sq=int(rec["ep_sq"]),
             last_moves_sq=rec["last_moves_sq"],
             checkers_sq=rec["checkers_sq"],
@@ -159,7 +174,7 @@ class ShardedSplitReader:
     memmaps are opened lazily inside each worker process.
     """
 
-    def __init__(self, data_dir: str | Path, split: str) -> None:
+    def __init__(self, data_dir: str | Path, split: str, record_dtype: np.dtype = RECORD_DTYPE) -> None:
         self.data_dir = Path(data_dir)
         self.split = split
         raw_shards = discover_split_shards(self.data_dir, split)
@@ -172,9 +187,9 @@ class ShardedSplitReader:
         for rec_path, idx_path, off_path in raw_shards:
             # Read shape via memmap header without loading data into RAM
             rec_mm = np.load(rec_path, mmap_mode="r")
-            if rec_mm.dtype != RECORD_DTYPE:
+            if rec_mm.dtype != record_dtype:
                 raise ValueError(
-                    f"Shard {rec_path} dtype mismatch: expected {RECORD_DTYPE.itemsize}B, "
+                    f"Shard {rec_path} dtype mismatch: expected {record_dtype.itemsize}B, "
                     f"got {rec_mm.dtype.itemsize}B. Re-run preprocessing."
                 )
             n = int(rec_mm.shape[0])
@@ -205,8 +220,7 @@ class ShardedSplitReader:
     def __len__(self) -> int:
         return self._length
 
-    def get_raw(self, idx: int) -> tuple[np.void, np.ndarray]:
-        """Return `(record, legal_indices_uint16)` for global index `idx`."""
+    def _locate(self, idx: int) -> tuple[np.ndarray, int, np.ndarray]:
         if idx < 0:
             idx += self._length
         if not (0 <= idx < self._length):
@@ -217,25 +231,44 @@ class ShardedSplitReader:
         rec_mm, idx_mm, off_mm = self._ensure_open()[shard_idx]
         start = int(off_mm[local_idx])
         end = int(off_mm[local_idx + 1])
-        return rec_mm[local_idx], idx_mm[start:end]
+        return rec_mm, local_idx, idx_mm[start:end]
+
+    def get_raw(self, idx: int) -> tuple[np.void, np.ndarray]:
+        records, local, legal = self._locate(idx)
+        return records[local], legal
+
+    def get_game_record(self, idx: int, version: VersionType) -> tuple[np.void, np.ndarray, np.ndarray]:
+        records, local, legal = self._locate(idx)
+        rec = records[local]
+        length = int(rec["history_length"]) if version == "lc0" else 1
+        boards = records["board_bb"][local + 1 - length : local + 1][::-1]
+        if not (int(rec["flags"]) & 4):
+            boards = flip_player(boards)
+        if version == "lc0" and length < 8:
+            padded = np.zeros((8, 12), dtype=np.uint64)
+            padded[:length] = boards
+            boards = padded
+        return rec, legal, boards
 
 
 class ShardedSplitWriter:
-    """Streams records + CSR legal move indices into shuffled `.npy` shards."""
+    """Write CSR legal moves with shuffled samples or game-ordered compact records."""
 
     def __init__(
         self,
         split_dir: Path,
         shard_size: int = 65536,
         shuffle_seed: int | None = None,
+        game_order: bool = False,
     ) -> None:
         if shard_size < 1:
             raise ValueError(f"shard_size must be >= 1, got {shard_size}")
         self.split_dir = split_dir
         self.split_dir.mkdir(parents=True, exist_ok=True)
+        self.game_order = game_order
         self.shard_size = shard_size
         self._rng = (
-            np.random.default_rng(shuffle_seed) if shuffle_seed is not None else None
+            np.random.default_rng(shuffle_seed) if shuffle_seed is not None and not game_order else None
         )
 
         self._rec_buf: list[np.ndarray] = []
@@ -256,6 +289,22 @@ class ShardedSplitWriter:
             return
         if len(legal_lists) != n:
             raise ValueError("records and legal_lists length mismatch")
+
+        if self.game_order:
+            # Whole games stay together, including games longer than the shard target.
+            if self._buf_count + n > self.shard_size:
+                self.flush()
+            compact = np.empty(n, dtype=GAME_RECORD_DTYPE)
+            for name in RECORD_DTYPE.names[1:]:
+                compact[name] = records[name]
+            compact["board_bb"] = records["history_bb"][:, 0]
+            black = (records["flags"] & 4) == 0
+            compact["board_bb"][black] = flip_player(compact["board_bb"][black])
+            compact["history_length"] = np.minimum(np.arange(1, n + 1), 8)
+            self._rec_buf.append(compact)
+            self._legal_chunks.extend(legal_lists)
+            self._buf_count += n
+            return
 
         idx = 0
         while idx < n:
