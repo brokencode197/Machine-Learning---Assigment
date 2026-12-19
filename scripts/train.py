@@ -392,7 +392,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-batches", type=_positive_int, help="Optional cap on batches per epoch (smoke test)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
-    parser.add_argument("--amp", action="store_true", help="Enable CUDA automatic mixed precision")
+    parser.add_argument("--amp", action="store_true", help="Enable CUDA automatic mixed precision (default: fp16 + GradScaler)")
+    parser.add_argument("--bf16", action="store_true", help="Use bfloat16 instead of float16 when --amp is enabled (no GradScaler)")
     parser.add_argument("--compile", action="store_true", help="Enable torch.compile(model) for faster execution")
     parser.add_argument("--evaluate-test", action="store_true", help="Evaluate held-out test split after training")
     parser.add_argument("--resume", type=Path, help="Resume exact training run from a checkpoint (.pt)")
@@ -485,7 +486,9 @@ def train(args: argparse.Namespace) -> None:
     )
 
     if args.amp and device.type == "cuda":
-        if torch.cuda.is_bf16_supported():
+        if args.bf16:
+            if not torch.cuda.is_bf16_supported():
+                raise RuntimeError("--bf16 was requested, but this CUDA device does not support bfloat16.")
             amp_dtype = torch.bfloat16
             scaler = None
         else:
@@ -520,6 +523,7 @@ def train(args: argparse.Namespace) -> None:
         regularization_rate=args.regularization_rate,
         grad_clip=args.grad_clip,
         amp=args.amp,
+        bf16=args.bf16,
         compile=args.compile,
         validate_per_epoch=args.validate_per_epoch,
         loss_per_epoch=args.loss_per_epoch,
