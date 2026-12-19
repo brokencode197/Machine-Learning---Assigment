@@ -64,6 +64,8 @@ python scripts/preprocess.py \
 | `--game-order` | `flag` | `False` | Lưu các thế cờ theo đúng thứ tự ván (mỗi bàn cờ chỉ lưu 1 lần) và tái tạo lịch sử 8 nước khi load dữ liệu. |
 | `--compact-board` | `flag` | `False` | Nén bàn cờ còn **4 bit / ô** (`32 B` thay vì `96 B` bitboard) để giảm tối đa dung lượng ổ đĩa. **Tự động bật `--game-order`.** |
 | `--shard-size` | `int` | `65536` | Số thế cờ tối đa trên mỗi shard `.npy`. |
+| `--num-workers` | `int` | `1` | Số worker process chạy song song (`0` = tự động dùng toàn bộ nhân CPU `os.cpu_count()`, `1` = chạy đơn tiến trình). |
+| `--chunk-size` | `int` | `64` | Số ván gom trong mỗi chunk gửi sang worker khi `--num-workers > 1`. |
 
 ---
 

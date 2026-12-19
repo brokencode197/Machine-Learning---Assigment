@@ -24,11 +24,13 @@ from __future__ import annotations
 
 import argparse
 from collections import deque
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field
 import uuid
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
 import time
@@ -435,6 +437,144 @@ def _reservoir_sample_file_offsets(
     return reservoir
 
 
+def _first_sample_file_offsets(
+    pgn_path: Path,
+    quota: int | None,
+    min_elo: int,
+    classical_only: bool,
+    min_time_control: int,
+    stats: PreprocessStats,
+) -> list[tuple[int, int]]:
+    """Fast binary Pass-1 header scan keeping the first `quota` (+overflow) eligible games."""
+    cap = None if quota is None else max(int(quota * 1.15) + 64, quota)
+    selected: list[tuple[int, int]] = []
+
+    def _consider(offset: int, headers: dict[str, str]) -> bool:
+        stats.total_games_read += 1
+        white_wdl, skip_reason = _check_headers(
+            headers,
+            min_elo=min_elo,
+            classical_only=classical_only,
+            min_time_control=min_time_control,
+        )
+        if skip_reason is not None or white_wdl is None:
+            _record_header_skip(stats, skip_reason)
+            return False
+        stats.eligible_games_scanned += 1
+        selected.append((offset, white_wdl))
+        return cap is not None and len(selected) >= cap
+
+    current_offset: int | None = None
+    current_headers: dict[str, str] = {}
+    in_headers = False
+    pos = 0
+    done = False
+
+    with pgn_path.open("rb") as f:
+        for line in f:
+            line_len = len(line)
+            if line and line[0] == 91:  # b'['
+                q1 = line.find(b'"')
+                if q1 > 2:
+                    q2 = line.rfind(b'"')
+                    if q2 > q1:
+                        if not in_headers:
+                            if current_offset is not None and current_headers:
+                                if _consider(current_offset, current_headers):
+                                    done = True
+                                    break
+                            current_offset = pos
+                            current_headers = {}
+                            in_headers = True
+                        key = line[1:q1].strip().decode("latin-1")
+                        val = line[q1 + 1 : q2].decode("latin-1")
+                        current_headers[key] = val
+            elif in_headers and (line == b"\r\n" or line == b"\n"):
+                in_headers = False
+            pos += line_len
+
+    if not done and current_offset is not None and current_headers:
+        _consider(current_offset, current_headers)
+
+    return selected
+
+
+def _scan_file_offsets_worker(
+    task: tuple[Path, int | None, int, bool, int, str, int],
+) -> tuple[Path, list[tuple[int, int]], PreprocessStats]:
+    """Top-level picklable worker for parallel Pass-1 header scanning."""
+    pgn_path, quota, min_elo, classical_only, min_time_control, sampling, file_seed = task
+    local_stats = PreprocessStats()
+    if sampling == "reservoir":
+        local_rng = np.random.default_rng(file_seed)
+        sampled = _reservoir_sample_file_offsets(
+            pgn_path=pgn_path,
+            quota=quota,
+            min_elo=min_elo,
+            classical_only=classical_only,
+            min_time_control=min_time_control,
+            rng=local_rng,
+            stats=local_stats,
+        )
+    else:
+        sampled = _first_sample_file_offsets(
+            pgn_path=pgn_path,
+            quota=quota,
+            min_elo=min_elo,
+            classical_only=classical_only,
+            min_time_control=min_time_control,
+            stats=local_stats,
+        )
+    return pgn_path, sampled, local_stats
+
+
+def _extract_chunk_worker(
+    task: tuple[Path, list[tuple[int, int]], int, int, float, int],
+) -> list[tuple[str, object]]:
+    """Top-level picklable worker: seeks PGN offsets and extracts game samples in parallel."""
+    pgn_path, items, min_plies, skip_opening_plies, sample_rate, chunk_seed = task
+    local_rng = np.random.default_rng(chunk_seed)
+    results: list[tuple[str, object]] = []
+
+    with pgn_path.open("r", encoding="latin-1", errors="replace") as f:
+        for offset, white_wdl in items:
+            f.seek(offset)
+            try:
+                game = chess.pgn.read_game(f)
+            except ValueError:
+                results.append(("corrupt", None))
+                continue
+            if game is None:
+                continue
+            try:
+                res = extract_game_samples(
+                    game,
+                    white_wdl=white_wdl,
+                    min_plies=min_plies,
+                    skip_opening_plies=skip_opening_plies,
+                    sample_rate=sample_rate,
+                    rng=local_rng,
+                )
+            except (chess.IllegalMoveError, chess.InvalidMoveError, chess.AmbiguousMoveError):
+                results.append(("corrupt", None))
+                continue
+
+            if res is None:
+                results.append(("corrupt" if game.errors else "short", None))
+            else:
+                results.append(("ok", res))
+    return results
+
+
+def _merge_scan_stats(dst: PreprocessStats, src: PreprocessStats) -> None:
+    dst.total_games_read += src.total_games_read
+    dst.eligible_games_scanned += src.eligible_games_scanned
+    dst.skipped_result += src.skipped_result
+    dst.skipped_variant += src.skipped_variant
+    dst.skipped_non_classical += src.skipped_non_classical
+    dst.skipped_elo += src.skipped_elo
+
+
 def preprocess_pgn_dir(
     pgn_dir: Path,
     out_dir: Path,
@@ -455,6 +595,8 @@ def preprocess_pgn_dir(
     show_progress: bool = True,
     game_order: bool = False,
     compact_board: bool = False,
+    num_workers: int = 1,
+    chunk_size: int = 64,
 ) -> PreprocessStats:
     """Process PGN files into NPY-sharded `train/`, `val/`, `test/` and `metadata.json`."""
     if compact_board:
@@ -466,6 +608,10 @@ def preprocess_pgn_dir(
 
     if game_order and (sample_rate != 1 or skip_opening_plies != 0):
         raise ValueError("Game-order storage needs every ply for history reconstruction")
+    if num_workers < 0:
+        raise ValueError("num_workers must be >= 0 (0 = auto cpu_count)")
+    effective_workers = (os.cpu_count() or 1) if num_workers == 0 else num_workers
+    effective_chunk = max(1, int(chunk_size))
 
     pgn_files = sorted(pgn_dir.glob(pattern))
     if not pgn_files:
@@ -496,27 +642,7 @@ def preprocess_pgn_dir(
             disable=not show_progress,
         )
 
-        def _ingest_game(game: chess.pgn.Game, white_wdl: int) -> bool:
-            try:
-                res = extract_game_samples(
-                    game,
-                    white_wdl=white_wdl,
-                    min_plies=min_plies,
-                    skip_opening_plies=skip_opening_plies,
-                    sample_rate=sample_rate,
-                    rng=rng,
-                )
-            except (chess.IllegalMoveError, chess.InvalidMoveError, chess.AmbiguousMoveError):
-                stats.skipped_corrupt += 1
-                return False
-
-            if res is None:
-                if game.errors:
-                    stats.skipped_corrupt += 1
-                else:
-                    stats.skipped_short += 1
-                return False
-
+        def _commit_extracted(res: tuple[np.ndarray, list[np.ndarray], bytes]) -> bool:
             arr, legal_lists, game_hash = res
             if deduplicate_games:
                 if game_hash in seen_game_hashes:
@@ -544,69 +670,173 @@ def preprocess_pgn_dir(
             sp.wdl_win += int(np.sum(wdl_col == 2))
             return True
 
-        for pgn_path in pgn_files:
-            quota = quotas[pgn_path]
-            kept_this_file = 0
-
-            if sampling == "reservoir":
-                sampled = _reservoir_sample_file_offsets(
-                    pgn_path=pgn_path,
-                    quota=quota,
-                    min_elo=min_elo,
-                    classical_only=classical_only,
-                    min_time_control=min_time_control,
+        def _ingest_game(game: chess.pgn.Game, white_wdl: int) -> bool:
+            try:
+                res = extract_game_samples(
+                    game,
+                    white_wdl=white_wdl,
+                    min_plies=min_plies,
+                    skip_opening_plies=skip_opening_plies,
+                    sample_rate=sample_rate,
                     rng=rng,
-                    stats=stats,
                 )
-                # Primary batch sorted by offset for sequential I/O; keep overflow as fallback
-                primary_n = len(sampled) if quota is None else min(len(sampled), quota)
-                primary = sorted(sampled[:primary_n], key=lambda x: x[0])
-                fallback = sampled[primary_n:]
+            except (chess.IllegalMoveError, chess.InvalidMoveError, chess.AmbiguousMoveError):
+                stats.skipped_corrupt += 1
+                return False
 
-                with pgn_path.open("r", encoding="latin-1", errors="replace") as f:
-                    for offset, white_wdl in primary + fallback:
-                        if quota is not None and kept_this_file >= quota:
-                            break
-                        f.seek(offset)
-                        try:
-                            game = chess.pgn.read_game(f)
-                        except ValueError:
-                            stats.skipped_corrupt += 1
-                            continue
-                        if game is None:
-                            continue
-                        if _ingest_game(game, white_wdl):
-                            kept_this_file += 1
-                            stats.games_kept += 1
-                            pbar.update(1)
-            else:
-                with pgn_path.open("r", encoding="latin-1", errors="replace") as f:
-                    while quota is None or kept_this_file < quota:
-                        try:
-                            game = chess.pgn.read_game(f)
-                        except ValueError:
-                            stats.skipped_corrupt += 1
-                            continue
-                        if game is None:
-                            break
+            if res is None:
+                if game.errors:
+                    stats.skipped_corrupt += 1
+                else:
+                    stats.skipped_short += 1
+                return False
 
-                        stats.total_games_read += 1
-                        white_wdl, skip_reason = _check_headers(
-                            game.headers,
-                            min_elo=min_elo,
-                            classical_only=classical_only,
-                            min_time_control=min_time_control,
+            return _commit_extracted(res)
+
+        if effective_workers > 1:
+            with ProcessPoolExecutor(max_workers=effective_workers) as executor:
+                # Pass 1: Parallel header & offset scan across PGN files
+                scan_tasks = [
+                    (
+                        pgn_path,
+                        quotas[pgn_path],
+                        min_elo,
+                        classical_only,
+                        min_time_control,
+                        sampling,
+                        seed + 10007 * (idx + 1),
+                    )
+                    for idx, pgn_path in enumerate(pgn_files)
+                ]
+                scanned_by_file: list[tuple[Path, list[tuple[int, int]]]] = []
+                for pgn_path, sampled, local_stats in executor.map(_scan_file_offsets_worker, scan_tasks):
+                    _merge_scan_stats(stats, local_stats)
+                    scanned_by_file.append((pgn_path, sampled))
+
+                # Pass 2: Parallel game parsing & feature extraction in bounded chunks
+                chunk_counter = 0
+                for pgn_path, sampled in scanned_by_file:
+                    quota = quotas[pgn_path]
+                    kept_this_file = 0
+                    primary_n = len(sampled) if quota is None else min(len(sampled), quota)
+                    primary = sorted(sampled[:primary_n], key=lambda x: x[0])
+                    fallback = sampled[primary_n:]
+                    ordered_items = primary + fallback
+
+                    chunks = [
+                        (
+                            pgn_path,
+                            ordered_items[i : i + effective_chunk],
+                            min_plies,
+                            skip_opening_plies,
+                            sample_rate,
+                            seed + 1000003 + (chunk_counter + j) * 97,
                         )
-                        if skip_reason is not None or white_wdl is None:
-                            _record_header_skip(stats, skip_reason)
-                            continue
-                        stats.eligible_games_scanned += 1
-                        if _ingest_game(game, white_wdl):
-                            kept_this_file += 1
-                            stats.games_kept += 1
-                            pbar.update(1)
+                        for j, i in enumerate(range(0, len(ordered_items), effective_chunk))
+                    ]
+                    chunk_counter += len(chunks)
 
-            stats.per_file_games[pgn_path.name] = kept_this_file
+                    # Bound in-flight futures so RAM stays low on huge PGN sets
+                    max_in_flight = effective_workers * 4
+                    in_flight: deque = deque()
+                    chunk_iter = iter(chunks)
+
+                    for _ in range(min(max_in_flight, len(chunks))):
+                        in_flight.append(executor.submit(_extract_chunk_worker, next(chunk_iter)))
+
+                    while in_flight:
+                        fut = in_flight.popleft()
+                        chunk_results = fut.result()
+                        if quota is None or kept_this_file < quota:
+                            try:
+                                in_flight.append(executor.submit(_extract_chunk_worker, next(chunk_iter)))
+                            except StopIteration:
+                                pass
+
+                        for status, payload in chunk_results:
+                            if quota is not None and kept_this_file >= quota:
+                                break
+                            if status == "corrupt":
+                                stats.skipped_corrupt += 1
+                            elif status == "short":
+                                stats.skipped_short += 1
+                            elif status == "ok" and payload is not None:
+                                if _commit_extracted(payload):
+                                    kept_this_file += 1
+                                    stats.games_kept += 1
+                                    pbar.update(1)
+
+                        if quota is not None and kept_this_file >= quota:
+                            for pending in in_flight:
+                                pending.cancel()
+                            in_flight.clear()
+                            break
+
+                    stats.per_file_games[pgn_path.name] = kept_this_file
+        else:
+            for pgn_path in pgn_files:
+                quota = quotas[pgn_path]
+                kept_this_file = 0
+
+                if sampling == "reservoir":
+                    sampled = _reservoir_sample_file_offsets(
+                        pgn_path=pgn_path,
+                        quota=quota,
+                        min_elo=min_elo,
+                        classical_only=classical_only,
+                        min_time_control=min_time_control,
+                        rng=rng,
+                        stats=stats,
+                    )
+                    # Primary batch sorted by offset for sequential I/O; keep overflow as fallback
+                    primary_n = len(sampled) if quota is None else min(len(sampled), quota)
+                    primary = sorted(sampled[:primary_n], key=lambda x: x[0])
+                    fallback = sampled[primary_n:]
+
+                    with pgn_path.open("r", encoding="latin-1", errors="replace") as f:
+                        for offset, white_wdl in primary + fallback:
+                            if quota is not None and kept_this_file >= quota:
+                                break
+                            f.seek(offset)
+                            try:
+                                game = chess.pgn.read_game(f)
+                            except ValueError:
+                                stats.skipped_corrupt += 1
+                                continue
+                            if game is None:
+                                continue
+                            if _ingest_game(game, white_wdl):
+                                kept_this_file += 1
+                                stats.games_kept += 1
+                                pbar.update(1)
+                else:
+                    with pgn_path.open("r", encoding="latin-1", errors="replace") as f:
+                        while quota is None or kept_this_file < quota:
+                            try:
+                                game = chess.pgn.read_game(f)
+                            except ValueError:
+                                stats.skipped_corrupt += 1
+                                continue
+                            if game is None:
+                                break
+
+                            stats.total_games_read += 1
+                            white_wdl, skip_reason = _check_headers(
+                                game.headers,
+                                min_elo=min_elo,
+                                classical_only=classical_only,
+                                min_time_control=min_time_control,
+                            )
+                            if skip_reason is not None or white_wdl is None:
+                                _record_header_skip(stats, skip_reason)
+                                continue
+                            stats.eligible_games_scanned += 1
+                            if _ingest_game(game, white_wdl):
+                                kept_this_file += 1
+                                stats.games_kept += 1
+                                pbar.update(1)
+
+                stats.per_file_games[pgn_path.name] = kept_this_file
 
         pbar.close()
 
@@ -759,6 +989,18 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Pack each board as 4 bits/square (32 B instead of 96 B bitboard); implies --game-order",
     )
     p.add_argument("--shard-size", type=int, default=65536, help="Positions per NPY shard")
+    p.add_argument(
+        "--num-workers",
+        type=int,
+        default=1,
+        help="Number of worker processes for parallel PGN parsing (0 = auto cpu_count, 1 = single-process)",
+    )
+    p.add_argument(
+        "--chunk-size",
+        type=int,
+        default=64,
+        help="Games per worker chunk when --num-workers > 1",
+    )
     return p
 
 
@@ -784,6 +1026,8 @@ def main() -> None:
         shard_size=args.shard_size,
         game_order=args.game_order,
         compact_board=args.compact_board,
+        num_workers=args.num_workers,
+        chunk_size=args.chunk_size,
     )
     total_mb = sum(sp.size_bytes for sp in stats.splits.values()) / (1024 * 1024)
     print(
