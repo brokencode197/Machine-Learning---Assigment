@@ -9,7 +9,6 @@
 /shards/
 
 # Checkpoints & experiment artifacts
-/checkpoints/
 /runs/
 /wandb/
 *.pt

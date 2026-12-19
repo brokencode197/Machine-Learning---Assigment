@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 from itertools import islice
@@ -12,6 +13,8 @@ import time
 
 import torch
 import yaml
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
@@ -24,6 +27,36 @@ from chessnet.data.dataset import ChessDataset
 from chessnet.data.storage import load_meta
 from chessnet.models import ChessNet, WDLPOutput
 from chessnet.training import supervised_losses
+
+
+def _write_training_history(checkpoint: Path, history: list[dict]) -> None:
+    """Export the complete epoch history next to the latest checkpoint."""
+    checkpoint.with_suffix(".metrics.json").write_text(json.dumps(history, indent=2))
+
+    rows = []
+    for epoch in history:
+        row = {key: value for key, value in epoch.items() if key not in ("train", "validation")}
+        for split in ("train", "validation"):
+            row.update({f"{split}_{key}": value for key, value in epoch[split].items()})
+        rows.append(row)
+
+    columns = list(dict.fromkeys(key for row in rows for key in row))
+    with checkpoint.with_suffix(".metrics.csv").open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    figure = Figure(figsize=(8, 4.5), layout="constrained")
+    FigureCanvasAgg(figure)
+    ax = figure.subplots()
+    epochs = [row["epoch"] for row in rows]
+    ax.plot(epochs, [row["train_loss"] for row in rows], marker="o", label="Train")
+    ax.plot(epochs, [row["validation_loss"] for row in rows], marker="o", label="Validation")
+    ax.set(xlabel="Epoch", ylabel="Total loss")
+    ax.set_xticks(epochs if len(epochs) <= 15 else epochs[::max(1, len(epochs) // 10)])
+    ax.grid(alpha=0.25)
+    ax.legend()
+    figure.savefig(checkpoint.with_suffix(".loss.png"), dpi=150)
 
 
 def _run_epoch(
@@ -280,8 +313,11 @@ def train(args: argparse.Namespace) -> None:
         if improved:
             torch.save(state, best_path)
         torch.save(state, args.checkpoint)
-        args.checkpoint.with_suffix(".metrics.json").write_text(json.dumps(history, indent=2))
-        print(f"Epoch {epoch}: validation loss={va['loss']:.4f}, top1={va['policy_accuracy']:.4f}")
+        _write_training_history(args.checkpoint, history)
+        print(
+            f"Epoch {epoch}: train loss={tr['loss']:.4f}, "
+            f"validation loss={va['loss']:.4f}, top1={va['policy_accuracy']:.4f}"
+        )
         if args.patience > 0 and stale >= args.patience:
             break
     if not best_path.exists():

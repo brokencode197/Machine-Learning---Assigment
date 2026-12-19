@@ -54,7 +54,8 @@ done
 
 For a GPU pilot on the processed experiment dataset, run
 `python scripts/train.py --config config/m3.yaml --device cuda --amp --epochs 1 --max-batches 8 --checkpoint checkpoints/pilot/m3.pt`.
-The metrics JSON records positions per second and peak allocated GPU memory (MiB) for each epoch phase.
+After each epoch, the trainer exports `.metrics.json`, `.metrics.csv`, and `.loss.png` next to the checkpoint.
+The two metrics files include train and validation losses, positions per second, and peak allocated GPU memory (MiB) when using CUDA. The plot shows total train and validation loss by epoch. Resume restores the epoch history from the checkpoint.
 Fresh preprocessing runs use a new output directory. Resume checks the dataset metadata and policy objective recorded in the checkpoint.
 
 Add `--amp` on CUDA if desired. Add `--evaluate-test` only for final evaluation after tuning.
