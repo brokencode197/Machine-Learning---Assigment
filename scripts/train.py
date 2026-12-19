@@ -23,6 +23,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from chessnet.data.dataloader import ChessDataLoader
 from chessnet.data.dataset import ChessDataset
 from chessnet.data.storage import load_meta
 from chessnet.models import ChessNet, WDLPOutput
@@ -145,13 +146,14 @@ def _write_training_history(
 def _run_epoch(
     model: torch.nn.Module,
     model_head: str,
-    loader: DataLoader,
+    loader,
     device: torch.device,
     optimizer: torch.optim.Optimizer | None,
     max_batches: int | None,
     description: str,
     weights,
     grad_clip: float = 5.0,
+    amp_dtype: torch.dtype | None = None,
     scaler=None,
     loss_per_epoch: int | None = None,
     global_step: int = 0,
@@ -178,29 +180,31 @@ def _run_epoch(
         "value_mse",
         "plies_loss",
     )
-    totals = dict.fromkeys(metric_names, 0.0)
-    window_totals = dict.fromkeys(metric_names, 0.0)
+    # Accumulate on GPU to avoid 9+ CPU-GPU sync stalls per batch
+    totals = {name: torch.zeros((), device=device, dtype=torch.float64) for name in metric_names}
+    window_totals = {name: torch.zeros((), device=device, dtype=torch.float64) for name in metric_names}
     window_examples = 0
     window_start = time.perf_counter()
     examples = 0
-    policy_correct = 0
-    wdl_correct = 0
-    top5 = 0
-    ply_mae = 0.0
+    policy_correct = torch.zeros((), device=device, dtype=torch.int64)
+    wdl_correct = torch.zeros((), device=device, dtype=torch.int64)
+    top5 = torch.zeros((), device=device, dtype=torch.int64)
+    ply_mae = torch.zeros((), device=device, dtype=torch.float64)
 
+    use_autocast = amp_dtype is not None and device.type == "cuda"
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
     started = time.perf_counter()
     for batch_idx, batch in enumerate(progress, start=1):
         batch = {
-            name: tensor.to(device, non_blocking=device.type == "cuda")
+            name: (tensor if tensor.device == device else tensor.to(device, non_blocking=device.type == "cuda"))
             for name, tensor in batch.items()
         }
         if optimizer is not None:
             optimizer.zero_grad(set_to_none=True)
 
         with torch.set_grad_enabled(training):
-            with torch.autocast(device_type=device.type, enabled=scaler is not None):
+            with torch.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_autocast):
                 policy_logits, value_output = model(batch["planes"])
                 metrics = supervised_losses(policy_logits, value_output, batch, policy_weight=weights[0], value_weight=weights[1], plies_weight=weights[2])
             if optimizer is not None:
@@ -220,30 +224,27 @@ def _run_epoch(
         batch_size = int(batch["policy"].shape[0])
         examples += batch_size
         window_examples += batch_size
-        top5 += int(metrics["policy_top5_correct"])
+        top5.add_(metrics["policy_top5_correct"])
         if isinstance(value_output, WDLPOutput):
-            ply_mae += float((value_output.plies_left.detach().float()-batch["plies_left"].float()).abs().sum())*100
+            ply_mae.add_((value_output.plies_left.detach().float() - batch["plies_left"].float()).abs().sum() * 100.0)
         for name in metric_names:
-            val = float(metrics[name].detach()) * batch_size
-            totals[name] += val
-            window_totals[name] += val
-        policy_correct += int(metrics["policy_top1_correct"])
+            val = metrics[name].detach().double() * batch_size
+            totals[name].add_(val)
+            window_totals[name].add_(val)
+        policy_correct.add_(metrics["policy_top1_correct"])
         if model_head == "wdlp":
             if not isinstance(value_output, WDLPOutput):
                 raise TypeError("WDLP model returned a non-WDLP value output")
-            wdl_correct += int(
-                (value_output.wdl_logits.argmax(dim=1) == batch["wdl"])
-                .sum()
-                .item()
-            )
+            wdl_correct.add_((value_output.wdl_logits.detach().argmax(dim=1) == batch["wdl"]).sum())
+
         if training:
             global_step += 1
             if loss_interval is not None and ((batch_idx % loss_interval == 0) or (batch_idx == total_batches)):
                 dt = max(1e-6, time.perf_counter() - window_start)
-                w_loss = window_totals["loss"] / window_examples
-                w_pol = window_totals["policy_loss"] / window_examples
-                w_val = window_totals["value_loss"] / window_examples
-                w_ply = window_totals["plies_loss"] / window_examples
+                w_loss = float(window_totals["loss"].item()) / window_examples
+                w_pol = float(window_totals["policy_loss"].item()) / window_examples
+                w_val = float(window_totals["value_loss"].item()) / window_examples
+                w_ply = float(window_totals["plies_loss"].item()) / window_examples
                 if train_loss_history is not None:
                     train_loss_history.append(
                         dict(
@@ -262,38 +263,41 @@ def _run_epoch(
                     ply=f"{w_ply:.4f}",
                     pps=f"{window_examples / dt:,.0f}",
                 )
-                window_totals = dict.fromkeys(metric_names, 0.0)
+                for name in metric_names:
+                    window_totals[name].zero_()
                 window_examples = 0
                 window_start = time.perf_counter()
-            elif loss_interval is None:
-                progress.set_postfix(loss=f"{float(metrics['loss'].detach()):.4f}")
+            elif loss_interval is None and (batch_idx % 20 == 0 or batch_idx == total_batches):
+                progress.set_postfix(loss=f"{float(metrics['loss'].detach().item()):.4f}")
 
             if on_batch_end is not None:
-                snap = {name: total / examples for name, total in totals.items()}
-                snap["policy_top5"] = top5 / examples
-                snap["plies_mae_clipped"] = ply_mae / examples
-                snap["policy_accuracy"] = policy_correct / examples
+                snap = {name: float(totals[name].item()) / examples for name in metric_names}
+                snap["policy_top5"] = float(top5.item()) / examples
+                snap["plies_mae_clipped"] = float(ply_mae.item()) / examples
+                snap["policy_accuracy"] = float(policy_correct.item()) / examples
                 if model_head == "wdlp":
-                    snap["wdl_accuracy"] = wdl_correct / examples
+                    snap["wdl_accuracy"] = float(wdl_correct.item()) / examples
                 should_stop = on_batch_end(global_step, snap, examples)
                 model.train(True)
                 if should_stop:
                     break
-        else:
-            progress.set_postfix(loss=f"{float(metrics['loss'].detach()):.4f}")
+        elif batch_idx % 20 == 0 or batch_idx == total_batches:
+            progress.set_postfix(loss=f"{float(metrics['loss'].detach().item()):.4f}")
     progress.close()
 
     if examples == 0:
         raise ValueError(f"No batches processed for {description}")
-    averages = {name: total / examples for name, total in totals.items()}
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+    averages = {name: float(totals[name].item()) / examples for name in metric_names}
     averages["positions_per_second"] = examples / max(1e-6, time.perf_counter() - started)
     if device.type == "cuda":
         averages["peak_allocated_mib"] = torch.cuda.max_memory_allocated(device) / 2**20
-    averages["policy_top5"] = top5 / examples
-    averages["plies_mae_clipped"] = ply_mae / examples
-    averages["policy_accuracy"] = policy_correct / examples
+    averages["policy_top5"] = float(top5.item()) / examples
+    averages["plies_mae_clipped"] = float(ply_mae.item()) / examples
+    averages["policy_accuracy"] = float(policy_correct.item()) / examples
     if model_head == "wdlp":
-        averages["wdl_accuracy"] = wdl_correct / examples
+        averages["wdl_accuracy"] = float(wdl_correct.item()) / examples
     return averages, examples, global_step
 
 
@@ -424,6 +428,9 @@ def train(args: argparse.Namespace) -> None:
 
     torch.manual_seed(args.seed)
     device = _resolve_device(args.device)
+    if device.type == "cuda":
+        torch.backends.cudnn.benchmark = True
+        torch.set_float32_matmul_precision("high")
     dataset = ChessDataset(
         data_dir=args.data_dir,
         split="train",
@@ -439,20 +446,31 @@ def train(args: argparse.Namespace) -> None:
     if len(val_dataset) == 0:
         raise ValueError(f"Validation split is empty: {args.data_dir}")
 
-    train_loader = DataLoader(
+    train_loader = ChessDataLoader(
         dataset,
         batch_size=args.batch_size,
         shuffle=True,
-        generator=torch.Generator().manual_seed(args.seed),
+        block_shuffle=True,
         num_workers=args.num_workers,
+        prefetch_factor=2,
         pin_memory=device.type == "cuda",
+        persistent_workers=args.num_workers > 0,
+        device=device,
+        non_blocking=device.type == "cuda",
+        seed=args.seed,
     )
-    val_loader = DataLoader(
+    val_loader = ChessDataLoader(
         val_dataset,
         batch_size=args.batch_size,
         shuffle=False,
+        block_shuffle=False,
         num_workers=args.num_workers,
+        prefetch_factor=2,
         pin_memory=device.type == "cuda",
+        persistent_workers=args.num_workers > 0,
+        device=device,
+        non_blocking=device.type == "cuda",
+        seed=args.seed,
     )
     raw_model = ChessNet(**model_cfg).to(device)
     model_head = raw_model.head
@@ -463,12 +481,24 @@ def train(args: argparse.Namespace) -> None:
         raw_model.parameters(),
         lr=args.learning_rate,
         weight_decay=args.regularization_rate,
+        fused=(device.type == "cuda"),
     )
+
+    if args.amp and device.type == "cuda":
+        if torch.cuda.is_bf16_supported():
+            amp_dtype = torch.bfloat16
+            scaler = None
+        else:
+            amp_dtype = torch.float16
+            scaler = torch.amp.GradScaler("cuda")
+    else:
+        amp_dtype = None
+        scaler = None
 
     print(
         f"Training [{model_name}] ({model_cfg['backbone']}, kernel={model_cfg['kernel']}, "
         f"version={model_cfg['version']}, C={model_cfg['channels']}, B={model_cfg['blocks']}, "
-        f"head={model_cfg['head']}, compile={args.compile}) | "
+        f"head={model_cfg['head']}, amp={amp_dtype}, compile={args.compile}) | "
         f"{len(dataset):,} train / {len(val_dataset):,} val | "
         f"validate_per_epoch={args.validate_per_epoch} | "
         f"loss_per_epoch={args.loss_per_epoch} | "
@@ -476,7 +506,6 @@ def train(args: argparse.Namespace) -> None:
     )
     weights = (args.policy_weight, args.value_weight, args.plies_weight)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.5, patience=2)
-    scaler = torch.amp.GradScaler("cuda") if args.amp and device.type == "cuda" else None
     metadata = json.dumps(load_meta(args.data_dir), sort_keys=True).encode()
     run_config = dict(
         policy_objective="legal_masked_ce_v1",
@@ -555,7 +584,7 @@ def train(args: argparse.Namespace) -> None:
         desc = f"Val e{epoch} s{step}" if args.validate_per_epoch > 1 else f"Val {epoch}"
         va, nv, _ = _run_epoch(
             model, model_head, val_loader, device, None, args.max_batches,
-            desc, weights, grad_clip=args.grad_clip, scaler=scaler,
+            desc, weights, grad_clip=args.grad_clip, amp_dtype=amp_dtype, scaler=scaler,
         )
         scheduler.step(va["loss"])
         history.append(dict(
@@ -604,7 +633,7 @@ def train(args: argparse.Namespace) -> None:
 
     stop_training = False
     for epoch in range(start, args.epochs + 1):
-        train_loader.generator.manual_seed(args.seed + epoch)
+        train_loader.set_epoch(epoch)
         total_epoch_batches = (
             len(train_loader) if args.max_batches is None else min(len(train_loader), args.max_batches)
         )
@@ -629,7 +658,7 @@ def train(args: argparse.Namespace) -> None:
 
         tr, n, global_step = _run_epoch(
             model, model_head, train_loader, device, optimizer, args.max_batches,
-            f"Epoch {epoch}", weights, grad_clip=args.grad_clip, scaler=scaler,
+            f"Epoch {epoch}", weights, grad_clip=args.grad_clip, amp_dtype=amp_dtype, scaler=scaler,
             loss_per_epoch=args.loss_per_epoch, global_step=global_step,
             epoch_num=epoch, train_loss_history=train_loss_history,
             on_batch_end=_on_batch_end if val_interval is not None else None,
@@ -652,10 +681,19 @@ def train(args: argparse.Namespace) -> None:
         return
     test = ChessDataset(args.data_dir, split="test", version=model_cfg["version"])
     if len(test):
-        loader = DataLoader(test, batch_size=args.batch_size, num_workers=args.num_workers)
+        loader = ChessDataLoader(
+            test,
+            batch_size=args.batch_size,
+            shuffle=False,
+            block_shuffle=False,
+            num_workers=args.num_workers,
+            pin_memory=device.type == "cuda",
+            device=device,
+            non_blocking=device.type == "cuda",
+        )
         metrics, count, _ = _run_epoch(
             model, model_head, loader, device, None, args.max_batches,
-            "Test", weights, grad_clip=args.grad_clip, scaler=scaler,
+            "Test", weights, grad_clip=args.grad_clip, amp_dtype=amp_dtype, scaler=scaler,
         )
         (out_dir / "test.json").write_text(
             json.dumps(dict(metrics=metrics, examples=count, smoke_test=args.max_batches is not None), indent=2),

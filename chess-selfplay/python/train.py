@@ -7,6 +7,7 @@ import math
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
@@ -98,12 +99,16 @@ def main() -> None:
     parser.add_argument("--max-iters", type=int, default=None, help="Override training.micro_iterations")
     parser.add_argument("--games-per-iter", type=int, default=None, help="Override training.games_per_iter")
     parser.add_argument("--updates-per-iter", type=int, default=None, help="Override training.updates_per_iter")
+    parser.add_argument("--compile", action="store_true", help="Enable torch.compile on adapter.model")
     args = parser.parse_args()
 
     with open(args.config, "r", encoding="utf-8") as f:
         cfg: dict[str, Any] = yaml.safe_load(f)
 
     device = resolve_device(args.device)
+    if device.type == "cuda":
+        torch.backends.cudnn.benchmark = True
+        torch.set_float32_matmul_precision("high")
     tcfg = cfg.get("training", {})
     rcfg = cfg.get("replay_buffer", {})
     ecfg = cfg.get("engine", {})
@@ -122,6 +127,8 @@ def main() -> None:
     )
 
     adapter = build_adapter(adapter_name, cfg, device)
+    if args.compile and hasattr(adapter, "model") and hasattr(torch, "compile"):
+        adapter.model = torch.compile(adapter.model)
     params = list(adapter.parameters())
     base_lr = float(tcfg.get("lr", 1e-3))
     min_lr = float(tcfg.get("min_lr", 1e-5))
@@ -182,38 +189,44 @@ def main() -> None:
         t_sp = time.perf_counter() - t0
         nps = new_evals / max(1e-6, t_sp)
 
-        # Training micro-steps
+        # Training micro-steps with background pinned-memory batch prefetching
         metrics_accum: dict[str, float] = {}
         steps_run = 0
         if optimizer is not None and len(replay_buffer) >= min_buffer_samples:
             adapter.train_mode()
             eff_bs = min(batch_size, len(replay_buffer))
-            for _ in range(updates_per_iter):
-                cur_lr = lr_for_step(state["global_step"], base_lr, min_lr, warmup_steps, total_lr_steps)
-                for pg in optimizer.param_groups:
-                    pg["lr"] = cur_lr
+            use_pin = device.type == "cuda"
+            with ThreadPoolExecutor(max_workers=1) as prefetch_pool:
+                next_fut = prefetch_pool.submit(replay_buffer.sample_batch, eff_bs, use_pin)
+                for step_i in range(updates_per_iter):
+                    batch = next_fut.result()
+                    if step_i + 1 < updates_per_iter:
+                        next_fut = prefetch_pool.submit(replay_buffer.sample_batch, eff_bs, use_pin)
 
-                batch = replay_buffer.sample_batch(eff_bs)
-                optimizer.zero_grad(set_to_none=True)
-                ctx = torch.amp.autocast("cuda", dtype=amp_dtype) if amp_dtype is not None else nullcontext()
-                with ctx:
-                    loss, metrics = adapter.compute_loss(batch)
+                    cur_lr = lr_for_step(state["global_step"], base_lr, min_lr, warmup_steps, total_lr_steps)
+                    for pg in optimizer.param_groups:
+                        pg["lr"] = cur_lr
 
-                if scaler is not None:
-                    scaler.scale(loss).backward()
-                    scaler.unscale_(optimizer)
-                    torch.nn.utils.clip_grad_norm_(params, grad_clip)
-                    scaler.step(optimizer)
-                    scaler.update()
-                else:
-                    loss.backward()
-                    torch.nn.utils.clip_grad_norm_(params, grad_clip)
-                    optimizer.step()
+                    optimizer.zero_grad(set_to_none=True)
+                    ctx = torch.amp.autocast("cuda", dtype=amp_dtype) if amp_dtype is not None else nullcontext()
+                    with ctx:
+                        loss, metrics = adapter.compute_loss(batch)
 
-                for mk, mv in metrics.items():
-                    metrics_accum[mk] = metrics_accum.get(mk, 0.0) + mv
-                state["global_step"] += 1
-                steps_run += 1
+                    if scaler is not None:
+                        scaler.scale(loss).backward()
+                        scaler.unscale_(optimizer)
+                        torch.nn.utils.clip_grad_norm_(params, grad_clip)
+                        scaler.step(optimizer)
+                        scaler.update()
+                    else:
+                        loss.backward()
+                        torch.nn.utils.clip_grad_norm_(params, grad_clip)
+                        optimizer.step()
+
+                    for mk, mv in metrics.items():
+                        metrics_accum[mk] = metrics_accum.get(mk, 0.0) + mv
+                    state["global_step"] += 1
+                    steps_run += 1
 
         state["iteration"] = it + 1
         avg_metrics = {k: v / max(1, steps_run) for k, v in metrics_accum.items()}

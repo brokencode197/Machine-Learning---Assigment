@@ -166,7 +166,7 @@ class DynamicReplayBuffer:
             self._evict_oldest(self._size - win)
         return n - start_i
 
-    def sample_batch(self, batch_size: int) -> dict[str, torch.Tensor]:
+    def sample_batch(self, batch_size: int, pin_memory: bool = False) -> dict[str, torch.Tensor]:
         if self._size == 0:
             raise RuntimeError("Cannot sample from an empty DynamicReplayBuffer.")
         offsets = self.rng.integers(0, self._size, size=batch_size, endpoint=False)
@@ -189,7 +189,7 @@ class DynamicReplayBuffer:
                 if nidx.size > 0:
                     next_pi_dense[b, nidx] = self._next_pi_probs[slot]
 
-        return {
+        out = {
             "states": torch.from_numpy(states_np),
             "pi": torch.from_numpy(pi_dense),
             "next_pi": torch.from_numpy(next_pi_dense),
@@ -197,6 +197,9 @@ class DynamicReplayBuffer:
             "outcome_z": torch.from_numpy(z_np),
             "wdl_target": torch.from_numpy(wdl_np),
         }
+        if pin_memory:
+            out = {k: v.pin_memory() for k, v in out.items()}
+        return out
 
     def save(self, path: str | Path) -> None:
         path = Path(path)
