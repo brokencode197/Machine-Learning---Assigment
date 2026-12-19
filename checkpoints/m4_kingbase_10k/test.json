@@ -5,7 +5,7 @@
     "value_loss": 0.978961102620169,
     "value_mse": 0.5148545501665686,
     "plies_loss": 0.08573077250719345,
-    "positions_per_second": 14589.75330253523,
+    "positions_per_second": 19756.510681481064,
     "peak_allocated_mib": 209.109375,
     "policy_top5": 0.7634017054620881,
     "plies_mae_clipped": 22.518232230850014,

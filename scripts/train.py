@@ -76,7 +76,34 @@ def _write_training_history(
         boundary_rows = rows
 
     vx = [row["step"] for row in rows] if use_step else [row["epoch"] for row in rows]
-    ax.plot(vx, [row["validation_loss"] for row in rows], marker="o", label="Validation")
+    ax.plot(vx, [row["validation_loss"] for row in rows], marker="o", label="Val Loss")
+
+    # Twin Y-axis for Policy Accuracy (%) on the same figure
+    ax2 = ax.twinx()
+    has_top1 = all("validation_policy_accuracy" in r for r in rows)
+    has_top5 = all("validation_policy_top5" in r for r in rows)
+    if has_top1:
+        ax2.plot(
+            vx,
+            [r["validation_policy_accuracy"] * 100.0 for r in rows],
+            color="tab:green",
+            linestyle="--",
+            marker="s",
+            markersize=4,
+            label="Val Policy Top-1 (%)",
+        )
+    if has_top5:
+        ax2.plot(
+            vx,
+            [r["validation_policy_top5"] * 100.0 for r in rows],
+            color="tab:red",
+            linestyle=":",
+            marker="^",
+            markersize=4,
+            label="Val Policy Top-5 (%)",
+        )
+    ax2.set_ylabel("Policy Accuracy (%)")
+    ax2.set_ylim(0, 100)
 
     if use_step:
         # Mark epoch boundaries with dashed vertical lines and E<n> labels
@@ -108,7 +135,10 @@ def _write_training_history(
         )
 
     ax.grid(alpha=0.25)
-    ax.legend()
+    # Combined legend from both Y-axes
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    ax.legend(h1 + h2, l1 + l2, loc="best")
     figure.savefig(out_dir / "loss.png", dpi=150)
 
 
@@ -566,7 +596,8 @@ def train(args: argparse.Namespace) -> None:
         _write_training_history(out_dir, history, train_loss_history=train_loss_history)
         tqdm.write(
             f"[Epoch {epoch} | Step {step}] train loss={tr['loss']:.4f}, "
-            f"val loss={va['loss']:.4f}, top1={va['policy_accuracy']:.4f}, "
+            f"val loss={va['loss']:.4f}, val mse={va['value_mse']:.4f}, "
+            f"top1={va['policy_accuracy'] * 100:.2f}%, top5={va['policy_top5'] * 100:.2f}%, "
             f"lr={optimizer.param_groups[0]['lr']:.2e}"
         )
         return args.patience > 0 and stale >= args.patience
