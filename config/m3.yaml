@@ -1,12 +1,10 @@
-# 112 planes, KRB 5x5
-model: m3
-data_dir: datasets/processed/experiment_30k
-epochs: 10
-batch_size: 256
-patience: 0
-learning_rate: 0.001
-weight_decay: 0.0001
-policy_weight: 0.988
-value_weight: 0.010
-plies_weight: 0.002
-seed: 42
+# M3: MobileNetV2 (Lc0 112 planes, KRB 5x5 custom chess kernel, WDLP head)
+name: m3
+description: "112 planes (Lc0), MobileNetV2, KRB (Knight-Rook-Bishop) 5x5 kernel"
+version: lc0
+head: wdlp
+backbone: mobilenet
+kernel: krb
+channels: 96
+blocks: 6
+expansion: 6

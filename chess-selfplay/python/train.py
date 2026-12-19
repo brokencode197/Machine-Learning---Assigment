@@ -13,6 +13,7 @@ from typing import Any
 
 import torch
 import yaml
+from tqdm import tqdm
 
 # Allow running both as `python python/train.py` and `python -m python.train`
 _ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -167,7 +168,8 @@ def main() -> None:
     runner = PingPongSelfPlayRunner(ecfg, adapter, device=device, amp_dtype=amp_dtype)
 
     start_iter = int(state["iteration"])
-    for it in range(start_iter, start_iter + max_iters):
+    pbar = tqdm(range(start_iter, start_iter + max_iters), total=max_iters, desc="Self-Play Train", unit="iter")
+    for it in pbar:
         t0 = time.perf_counter()
         stats_before = runner.get_stats()
 
@@ -176,12 +178,11 @@ def main() -> None:
         new_games = stats_after["total_games_finished"] - stats_before["total_games_finished"]
         new_evals = stats_after["total_nn_evals"] - stats_before["total_nn_evals"]
         state["total_games"] += new_games
-        added = replay_buffer.add_completed_batch(completed, total_games=state["total_games"])
+        replay_buffer.add_completed_batch(completed, total_games=state["total_games"])
         t_sp = time.perf_counter() - t0
         nps = new_evals / max(1e-6, t_sp)
 
         # Training micro-steps
-        t1 = time.perf_counter()
         metrics_accum: dict[str, float] = {}
         steps_run = 0
         if optimizer is not None and len(replay_buffer) >= min_buffer_samples:
@@ -214,26 +215,26 @@ def main() -> None:
                 state["global_step"] += 1
                 steps_run += 1
 
-        t_tr = time.perf_counter() - t1
         state["iteration"] = it + 1
-
         avg_metrics = {k: v / max(1, steps_run) for k, v in metrics_accum.items()}
-        loss_str = (
-            f"loss={avg_metrics.get('total_loss', 0.0):.4f} "
-            f"(pol={avg_metrics.get('policy_loss', 0.0):.4f}, "
-            f"val={avg_metrics.get('value_loss', 0.0):.4f})"
-            if steps_run > 0
-            else "warming_up"
-        )
-        print(
-            f"[iter {state['iteration']:04d}] +{new_games} games (total={state['total_games']}) | "
-            f"+{added} samples (buf={len(replay_buffer)}/{replay_buffer.current_window_size()}) | "
-            f"SP={t_sp:.2f}s ({nps:.0f} NN-NPS) | TR={t_tr:.2f}s ({steps_run} steps) | {loss_str}"
-        )
+
+        postfix: dict[str, Any] = {
+            "games": state["total_games"],
+            "buf": len(replay_buffer),
+            "nps": f"{nps:.0f}",
+        }
+        if steps_run > 0:
+            postfix["loss"] = f"{avg_metrics.get('total_loss', 0.0):.4f}"
+            postfix["pol"] = f"{avg_metrics.get('policy_loss', 0.0):.4f}"
+            postfix["val"] = f"{avg_metrics.get('value_loss', 0.0):.4f}"
+        else:
+            postfix["status"] = "warmup"
 
         if (state["iteration"] % ckpt_every == 0) or (it + 1 == start_iter + max_iters):
             save_training_checkpoint(ckpt_dir, adapter, optimizer, scaler, replay_buffer, state)
-            print(f"[ckpt] Saved checkpoint to {ckpt_dir}")
+            postfix["ckpt"] = "saved"
+
+        pbar.set_postfix(postfix)
 
 
 if __name__ == "__main__":

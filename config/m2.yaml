@@ -1,12 +1,10 @@
-# 51 planes, standard 3x3
-model: m2
-data_dir: datasets/processed/experiment_30k
-epochs: 10
-batch_size: 256
-patience: 0
-learning_rate: 0.001
-weight_decay: 0.0001
-policy_weight: 0.988
-value_weight: 0.010
-plies_weight: 0.002
-seed: 42
+# M2: MobileNetV2 (FX 51 planes, standard 3x3 depthwise kernel, WDLP head)
+name: m2
+description: "51 planes (FX v2), MobileNetV2, standard 3x3 depthwise kernel"
+version: v2
+head: wdlp
+backbone: mobilenet
+kernel: standard
+channels: 96
+blocks: 6
+expansion: 6
