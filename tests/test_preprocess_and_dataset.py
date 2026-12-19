@@ -93,14 +93,15 @@ def test_storage_roundtrip_lc0_v2_and_legal_mask() -> None:
         assert expected_mask[expected_policy]
 
         for version in ("lc0", "v2", "v1"):
-            direct = encode_board(board, version=version, dtype=np.float32)
+            direct = encode_board(board, version=version, dtype=np.float16)
             decoded = decode_record(
                 records[idx],
                 version=version,
-                dtype=np.float32,
+                dtype=np.float16,
                 legal_indices=legal_lists[idx],
             )
-            np.testing.assert_allclose(decoded["planes"], direct, atol=1e-6)
+            assert decoded["planes"].dtype == np.float16
+            np.testing.assert_array_equal(decoded["planes"], direct)
             assert decoded["policy"] == expected_policy
             np.testing.assert_array_equal(decoded["legal_mask"], expected_mask)
             assert decoded["legal_mask"][decoded["policy"]]
@@ -226,8 +227,8 @@ def test_npy_shards_memmap_sample_alignment_and_four_models(tmp_path: Path) -> N
         for sample_idx in range(min(len(ds_lc0), 25)):
             s_lc0 = ds_lc0[sample_idx]
             s_v2 = ds_v2[sample_idx]
-            assert s_lc0["planes"].shape == (112, 8, 8) and s_lc0["planes"].dtype == np.float32
-            assert s_v2["planes"].shape == (51, 8, 8) and s_v2["planes"].dtype == np.float32
+            assert s_lc0["planes"].shape == (112, 8, 8) and s_lc0["planes"].dtype == np.float16
+            assert s_v2["planes"].shape == (51, 8, 8) and s_v2["planes"].dtype == np.float16
             # Current-board piece planes 0..11 must match bit-for-bit
             np.testing.assert_array_equal(s_lc0["planes"][:12], s_v2["planes"][:12])
             assert s_lc0["policy"] == s_v2["policy"]
@@ -257,11 +258,11 @@ def test_npy_shards_memmap_sample_alignment_and_four_models(tmp_path: Path) -> N
         tds = ChessDataset(out_dir, split="train", version=version)
         batch = next(iter(DataLoader(tds, batch_size=8, shuffle=False)))
 
-        assert batch["planes"].dtype == torch.float32
+        assert batch["planes"].dtype == torch.float16
         assert batch["policy"].dtype == torch.int64
         assert batch["wdl"].dtype == torch.int64
-        assert batch["value"].dtype == torch.float32
-        assert batch["plies_left"].dtype == torch.float32
+        assert batch["value"].dtype == torch.float16
+        assert batch["plies_left"].dtype == torch.float16
         assert batch["legal_mask"].dtype == torch.bool
         assert batch["legal_mask"].shape == (8, POLICY_SIZE)
 

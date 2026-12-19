@@ -15,8 +15,8 @@ Design properties:
 - Opened via `np.load(..., mmap_mode="r")` with near-zero RAM footprint.
 - Single dataset serves BOTH Lc0 (112 planes) and FX (51 planes) with identical
   sample IDs, splits, labels, and legal move masks (no bitboard duplication).
-- Keeps compact integer/bitboard representation on disk; converts to `float32`
-  only when decoding samples for training.
+- Keeps compact integer/bitboard representation on disk; converts to `float16`
+  (default) or `float32` only when decoding samples for training.
 """
 
 from __future__ import annotations
@@ -122,7 +122,7 @@ def decode_record(
     version: VersionType = "v2",
     ply_scale: float = 100.0,
     max_ply_norm: float = 2.0,
-    dtype: np.dtype | type = np.float32,
+    dtype: np.dtype | type = np.float16,
     legal_indices: np.ndarray | None = None,
     history_bb: np.ndarray | None = None,
 ) -> dict[str, Any]:

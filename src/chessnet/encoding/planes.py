@@ -46,7 +46,7 @@ MATERIAL_MAX = np.array([8.0, 3.0, 3.0, 3.0, 2.0], dtype=np.float32)
 
 # Canonical checkerboard pattern (fixed across colors so it does not leak `Color*`)
 _ROWS, _COLS = np.indices((8, 8))
-CHECKERBOARD_PLANE: np.ndarray = ((_ROWS + _COLS) % 2 == 1).astype(np.float32)
+CHECKERBOARD_PLANE: np.ndarray = ((_ROWS + _COLS) % 2 == 1).astype(np.float16)
 
 _LAST_MOVE_NAMES: list[str] = []
 for _i in range(1, 9):
@@ -177,7 +177,7 @@ def get_plane_names(version: VersionType) -> tuple[str, ...]:
 
 def bitboards_to_planes(
     bitboards: np.ndarray,
-    dtype: np.dtype | type = np.float32,
+    dtype: np.dtype | type = np.float16,
 ) -> np.ndarray:
     """Unpack 1D uint64 bitboards of shape (K,) into planes (K, 8, 8) of `dtype`.
 
@@ -397,7 +397,7 @@ def decode_lc0_from_raw(
     history_reps: int,
     flags: int,
     halfmove_clock: int,
-    dtype: np.dtype | type = np.float32,
+    dtype: np.dtype | type = np.float16,
 ) -> np.ndarray:
     """Reconstruct exact Lc0 classical (112, 8, 8) tensor from compact raw features.
 
@@ -448,7 +448,7 @@ def decode_planes_from_raw(
     p1_mat_count: np.ndarray,
     p1_mat_diff: np.ndarray,
     version: VersionType = "v2",
-    dtype: np.dtype | type = np.float32,
+    dtype: np.dtype | type = np.float16,
 ) -> np.ndarray:
     """Reconstruct exact (C, 8, 8) tensor for `v1` (38), `v2` (51), or `fx52` (52)."""
     if version not in ("v1", "v2", "fx52"):
@@ -537,7 +537,7 @@ def decode_planes_from_raw(
 
 def encode_lc0(
     board: chess.Board,
-    dtype: np.dtype | type = np.float32,
+    dtype: np.dtype | type = np.float16,
     history_states: Sequence[tuple[tuple[int, ...], tuple[int, ...], bool]] | None = None,
 ) -> np.ndarray:
     """Encode a `chess.Board` directly into Lc0 classical (112, 8, 8) tensor."""
@@ -566,7 +566,7 @@ def encode_board(
     version: VersionType = "v2",
     last_moves: Sequence[chess.Move] | None = None,
     repetition_count: int | None = None,
-    dtype: np.dtype | type = np.float32,
+    dtype: np.dtype | type = np.float16,
 ) -> np.ndarray:
     """Encode a `chess.Board` directly into `(C, 8, 8)` tensor (`lc0`=112, `v2`=51, `v1`=38)."""
     if version == "lc0":

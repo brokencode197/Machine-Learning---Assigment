@@ -1,13 +1,12 @@
 """Memory-mapped NPY-sharded Dataset classes for Lc0 (112) and FX (51) training.
 
 `ChessNumpyDataset` requires only NumPy (useful for verification/inspection).
-`ChessDataset` subclasses `torch.utils.data.Dataset` and follows the output contract
-in `README_DATA.md`:
-    - `planes`     : float32 tensor of shape `(112, 8, 8)` (`lc0`) or `(51, 8, 8)` (`v2`)
+`ChessDataset` subclasses `torch.utils.data.Dataset` and returns compact tensors:
+    - `planes`     : float16 tensor of shape `(112, 8, 8)` (`lc0`) or `(51, 8, 8)` (`v2`)
     - `policy`     : int64 scalar in `[0, 4671]`
     - `wdl`        : int64 scalar in `{0=Loss, 1=Draw, 2=Win}`
-    - `value`      : float32 scalar in `{-1.0, 0.0, +1.0}` (for MSE metric / losses.py)
-    - `plies_left` : float32 scalar (normalized remaining half-moves)
+    - `value`      : float16 scalar in `{-1.0, 0.0, +1.0}` (for MSE metric / losses.py)
+    - `plies_left` : float16 scalar (normalized remaining half-moves)
     - `legal_mask` : bool tensor of shape `(4672,)`
 """
 
@@ -49,7 +48,7 @@ class ChessNumpyDataset:
         version: VersionType = "v2",
         ply_scale: float = 100.0,
         max_ply_norm: float = 2.0,
-        dtype: np.dtype | type = np.float32,
+        dtype: np.dtype | type = np.float16,
         return_legal_mask: bool = True,
     ) -> None:
         if version not in ("v1", "v2", "fx52", "lc0"):
@@ -113,11 +112,11 @@ class ChessDataset(_TorchDataset):
     """PyTorch Dataset matching `README_DATA.md` output contract and `scripts/train.py`.
 
     Returns a dictionary of tensors:
-        - `planes`     : float32 `(112, 8, 8)` (`lc0`) or `(51, 8, 8)` (`v2`)
+        - `planes`     : float16 `(112, 8, 8)` (`lc0`) or `(51, 8, 8)` (`v2`)
         - `policy`     : int64 scalar in `[0, 4671]`
         - `wdl`        : int64 scalar in `{0=Loss, 1=Draw, 2=Win}`
-        - `value`      : float32 scalar in `{-1.0, 0.0, +1.0}`
-        - `plies_left` : float32 scalar (normalized remaining half-moves)
+        - `value`      : float16 scalar in `{-1.0, 0.0, +1.0}`
+        - `plies_left` : float16 scalar (normalized remaining half-moves)
         - `legal_mask` : bool `(4672,)` marking legal moves (`True`)
     """
 
@@ -136,7 +135,7 @@ class ChessDataset(_TorchDataset):
                 "PyTorch is required for ChessDataset. "
                 "Install torch or use ChessNumpyDataset for NumPy-only inspection."
             )
-        self.torch_dtype = torch.float32 if dtype is None else dtype
+        self.torch_dtype = torch.float16 if dtype is None else dtype
         np_dtype = np.float16 if self.torch_dtype == torch.float16 else np.float32
         self._base = ChessNumpyDataset(
             data_dir=data_dir,
