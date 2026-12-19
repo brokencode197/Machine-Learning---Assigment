@@ -150,9 +150,10 @@ class ChessDataLoader:
         self.sampler: BlockShuffleSampler | None = None
         dl_shuffle = shuffle
         if shuffle and block_shuffle:
+            effective_block = getattr(self.dataset, "shard_size", block_size) if block_size == 65536 else block_size
             self.sampler = BlockShuffleSampler(
                 num_samples=len(self.dataset),
-                block_size=block_size,
+                block_size=effective_block,
                 shuffle_within_block=True,
                 seed=seed,
             )

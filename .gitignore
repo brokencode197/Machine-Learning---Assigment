@@ -4,6 +4,7 @@
 /data/
 /datasets/raw/
 /datasets/preprocessed/
+/datasets/processed/
 /processed/
 /shards/
 

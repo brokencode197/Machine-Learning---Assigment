@@ -11,6 +11,10 @@ Move planes per origin square (73 total):
            Covers regular moves, castling, and Queen promotions.
 - 56..63 : Knight moves (8 L-shaped offsets).
 - 64..72 : Underpromotions (3 directions [left, straight, right] x 3 pieces [N, B, R]).
+
+Flatten convention (matches `ChessNet.policy`: `(B, 73, 8, 8).permute(0, 2, 3, 1).reshape(B, 4672)`):
+    policy_index = square_index * 73 + move_plane
+    where square_index = rank * 8 + file (0..63).
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ from __future__ import annotations
 import chess
 import numpy as np
 
+POLICY_MAPPING_VERSION = "alphazero_4672_8x8x73_v1"
 NUM_SQUARES = 64
 NUM_MOVE_PLANES = 73
 POLICY_SIZE = NUM_SQUARES * NUM_MOVE_PLANES  # 4672
@@ -142,10 +147,22 @@ def decode_move(index: int, board: chess.Board) -> chess.Move:
     return chess.Move(real_from, real_to, promotion=promotion)
 
 
+def encode_legal_moves(board: chess.Board) -> np.ndarray:
+    """Return sorted uint16 array of canonical policy indices for all legal moves."""
+    turn = board.turn
+    indices = [encode_move(move, turn) for move in board.legal_moves]
+    indices.sort()
+    return np.asarray(indices, dtype=np.uint16)
+
+
+def decode_legal_mask(indices: np.ndarray) -> np.ndarray:
+    """Decode compact uint16 legal move indices into a (4672,) boolean mask."""
+    mask = np.zeros(POLICY_SIZE, dtype=np.bool_)
+    if len(indices) > 0:
+        mask[indices] = True
+    return mask
+
+
 def legal_move_mask(board: chess.Board) -> np.ndarray:
     """Return a boolean mask of shape (4672,) marking legal moves for `board`."""
-    mask = np.zeros(POLICY_SIZE, dtype=np.bool_)
-    turn = board.turn
-    for move in board.legal_moves:
-        mask[encode_move(move, turn)] = True
-    return mask
+    return decode_legal_mask(encode_legal_moves(board))

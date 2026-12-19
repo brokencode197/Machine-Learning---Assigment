@@ -1,28 +1,48 @@
-"""Compact binary record format for chess positions.
+"""NPY-sharded compact storage for Lc0 (112), FX (51), and CSR legal move masks.
 
-Each position is stored as a fixed 965-byte record containing all canonical
-piece bitboards, single-square indices (EP, last 8 moves, checkers), scalar
-flags, raw integer features, and training targets.
-This single representation reconstructs BOTH:
-- Input V1.0 (38 planes, without `is960`)
-- Input V2.0 (51 planes, without `is960`)
-without duplicating preprocessed files on disk (~965 MB per 1M positions).
+Each split (`train/`, `val/`, `test/`) is stored as memory-mappable `.npy` shards:
+    <out_dir>/
+    ├── metadata.json
+    ├── train/
+    │   ├── shard_0000_records.npy        # structured RECORD_DTYPE (806 B/sample)
+    │   ├── shard_0000_legal_indices.npy  # uint16 CSR legal move indices (~70 B/sample)
+    │   ├── shard_0000_legal_offsets.npy  # uint32 CSR offsets (len = N + 1)
+    │   └── ...
+    ├── val/
+    └── test/
+
+Design properties:
+- Opened via `np.load(..., mmap_mode="r")` with near-zero RAM footprint.
+- Single dataset serves BOTH Lc0 (112 planes) and FX (51 planes) with identical
+  sample IDs, splits, labels, and legal move masks (no bitboard duplication).
+- Keeps compact integer/bitboard representation on disk; converts to `float32`
+  only when decoding samples for training.
 """
 
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from chessnet.encoding.planes import VersionType, decode_planes_from_raw
+from chessnet.encoding.planes import (
+    VersionType,
+    decode_lc0_from_raw,
+    decode_planes_from_raw,
+)
+from chessnet.encoding.policy_map import decode_legal_mask
 
-# 965 bytes per position (~965 MB per 1M positions)
+DATASET_VERSION = "2.0-npy-shards"
+STORAGE_FORMAT = "npy_shards_bitboard_csr_legal"
+
+# 806 bytes per sample (zero duplication between Lc0 history_bb[0] and FX pieces)
 RECORD_DTYPE = np.dtype(
     [
-        ("pieces_bb", "<u8", (12,)),       # 96 B: P1(6) + P2(6) piece bitboards
+        ("history_bb", "<u8", (8, 12)),    # 768 B: 8 timesteps x (6 P1 + 6 P2) bitboards
+        ("history_reps", "u1"),            # 1 B: bit h = rep>=2 at timestep t-h
         ("ep_sq", "u1"),                   # 1 B: oriented en-passant square (255=none)
         ("last_moves_sq", "u1", (16,)),    # 16 B: oriented origin/target for last 8 moves (255=none)
         ("checkers_sq", "u1", (2,)),       # 2 B: up to 2 oriented checker squares (255=none)
@@ -33,12 +53,11 @@ RECORD_DTYPE = np.dtype(
         ("p1_mat_diff", "i1", (5,)),       # 5 B: P1 - P2 count {P, N, B, R, Q}
         ("policy", "<u2"),                 # 2 B: AlphaZero move index in [0, 4671]
         ("wdl", "u1"),                     # 1 B: 0=Loss, 1=Draw, 2=Win (P1 perspective)
-        ("plies_left", "<u2"),             # 2 B: remaining half-moves until game end
-        ("lc0_bits", "<u8", (104,)),
+        ("plies_left", "<u2"),             # 2 B: raw remaining half-moves until game end
     ]
 )
 
-assert RECORD_DTYPE.itemsize == 965
+assert RECORD_DTYPE.itemsize == 806
 
 
 def decode_record(
@@ -46,34 +65,33 @@ def decode_record(
     version: VersionType = "v2",
     ply_scale: float = 100.0,
     max_ply_norm: float = 2.0,
-    dtype: np.dtype | type = np.float16,
-) -> dict[str, np.ndarray | int | float]:
-    """Decode one `RECORD_DTYPE` element into input planes and training targets."""
+    dtype: np.dtype | type = np.float32,
+    legal_indices: np.ndarray | None = None,
+) -> dict[str, Any]:
+    """Decode one `RECORD_DTYPE` element into input planes, labels, and optional legal mask."""
     if version == "lc0":
-        from chessnet.encoding.planes import bitboards_to_planes
-        planes = np.zeros((112,8,8), dtype=dtype)
-        planes[:104] = bitboards_to_planes(rec["lc0_bits"], dtype=dtype)
-        flags = int(rec["flags"])
-        planes[104:108] = np.asarray([(flags>>4)&1,(flags>>3)&1,(flags>>6)&1,(flags>>5)&1])[:,None,None]
-        planes[108] = 1-((flags>>2)&1)
-        planes[109] = min(int(rec["halfmove"]),100)/100
-        planes[111] = 1
+        planes = decode_lc0_from_raw(
+            history_bb=rec["history_bb"],
+            history_reps=int(rec["history_reps"]),
+            flags=int(rec["flags"]),
+            halfmove_clock=int(rec["halfmove"]),
+            dtype=dtype,
+        )
     else:
         planes = decode_planes_from_raw(
-        pieces_bb=rec["pieces_bb"],
-        ep_sq=int(rec["ep_sq"]),
-        last_moves_sq=rec["last_moves_sq"],
-        checkers_sq=rec["checkers_sq"],
-        flags=int(rec["flags"]),
-        fullmove_number=int(rec["fullmove"]),
-        halfmove_clock=int(rec["halfmove"]),
-        p1_mat_count=rec["p1_mat_count"],
-        p1_mat_diff=rec["p1_mat_diff"],
-        version="v2" if version == "fx52" else version,
-        dtype=dtype,
-    )
-        if version == "fx52":
-            planes = np.concatenate((planes[:36], np.zeros((1,8,8), dtype=dtype), planes[36:]))
+            pieces_bb=rec["history_bb"][0],
+            ep_sq=int(rec["ep_sq"]),
+            last_moves_sq=rec["last_moves_sq"],
+            checkers_sq=rec["checkers_sq"],
+            flags=int(rec["flags"]),
+            fullmove_number=int(rec["fullmove"]),
+            halfmove_clock=int(rec["halfmove"]),
+            p1_mat_count=rec["p1_mat_count"],
+            p1_mat_diff=rec["p1_mat_diff"],
+            version=version,
+            dtype=dtype,
+        )
+
     wdl = int(rec["wdl"])
     value = float(wdl - 1)  # 0 -> -1.0 (Loss), 1 -> 0.0 (Draw), 2 -> +1.0 (Win)
     raw_plies = float(rec["plies_left"])
@@ -82,86 +100,222 @@ def decode_record(
         if ply_scale > 0
         else raw_plies
     )
-    return {
+
+    out: dict[str, Any] = {
         "planes": planes,
         "policy": int(rec["policy"]),
         "wdl": wdl,
         "value": value,
         "plies_left": plies_target,
     }
-
-
-def open_split_memmap(data_dir: str | Path, split: str) -> np.memmap:
-    """Open `<data_dir>/<split>.bin` as a read-only zero-RAM-overhead memmap."""
-    bin_path = Path(data_dir) / f"{split}.bin"
-    if not bin_path.exists():
-        raise FileNotFoundError(f"Split file not found: {bin_path}")
-    file_size = bin_path.stat().st_size
-    if file_size == 0:
-        return np.empty(0, dtype=RECORD_DTYPE)  # type: ignore[return-value]
-    if file_size % RECORD_DTYPE.itemsize != 0:
-        raise ValueError(
-            f"Corrupt split file {bin_path}: size {file_size} not divisible by {RECORD_DTYPE.itemsize}"
-        )
-    count = file_size // RECORD_DTYPE.itemsize
-    return np.memmap(bin_path, dtype=RECORD_DTYPE, mode="r", shape=(count,))
+    if legal_indices is not None:
+        out["legal_mask"] = decode_legal_mask(legal_indices)
+    return out
 
 
 def load_meta(data_dir: str | Path) -> dict[str, Any]:
-    """Load `meta.json` produced by `preprocess.py`."""
-    meta_path = Path(data_dir) / "meta.json"
-    with meta_path.open("r", encoding="utf-8") as f:
-        return json.load(f)
+    """Load `metadata.json` (or legacy `meta.json`) from a processed dataset directory."""
+    base = Path(data_dir)
+    for name in ("metadata.json", "meta.json"):
+        meta_path = base / name
+        if meta_path.exists():
+            with meta_path.open("r", encoding="utf-8") as f:
+                return json.load(f)
+    raise FileNotFoundError(f"No metadata.json (or meta.json) found in {base}")
 
 
-class BufferedRecordWriter:
-    """Writes `RECORD_DTYPE` entries to a binary file with optional in-buffer shuffling."""
+def discover_split_shards(data_dir: str | Path, split: str) -> list[tuple[Path, Path, Path]]:
+    """Return sorted list of `(records_npy, legal_indices_npy, legal_offsets_npy)` for a split."""
+    split_dir = Path(data_dir) / split
+    if not split_dir.is_dir():
+        raise FileNotFoundError(f"Split directory not found: {split_dir}")
+
+    record_files = sorted(split_dir.glob("shard_*_records.npy"))
+    shards: list[tuple[Path, Path, Path]] = []
+    for rec_path in record_files:
+        prefix = rec_path.name[: -len("_records.npy")]
+        idx_path = split_dir / f"{prefix}_legal_indices.npy"
+        off_path = split_dir / f"{prefix}_legal_offsets.npy"
+        if not idx_path.exists() or not off_path.exists():
+            raise FileNotFoundError(
+                f"Incomplete shard {prefix!r} in {split_dir}: missing legal_indices or legal_offsets"
+            )
+        shards.append((rec_path, idx_path, off_path))
+    return shards
+
+
+@dataclass(frozen=True)
+class ShardInfo:
+    records_path: Path
+    legal_indices_path: Path
+    legal_offsets_path: Path
+    num_samples: int
+
+
+class ShardedSplitReader:
+    """Lazy `np.load(..., mmap_mode='r')` reader across all NPY shards of a split.
+
+    Safe for PyTorch `DataLoader(num_workers > 0)` multiprocessing on Windows because
+    memmaps are opened lazily inside each worker process.
+    """
+
+    def __init__(self, data_dir: str | Path, split: str) -> None:
+        self.data_dir = Path(data_dir)
+        self.split = split
+        raw_shards = discover_split_shards(self.data_dir, split)
+
+        infos: list[ShardInfo] = []
+        starts: list[int] = []
+        ends: list[int] = []
+        cursor = 0
+
+        for rec_path, idx_path, off_path in raw_shards:
+            # Read shape via memmap header without loading data into RAM
+            rec_mm = np.load(rec_path, mmap_mode="r")
+            if rec_mm.dtype != RECORD_DTYPE:
+                raise ValueError(
+                    f"Shard {rec_path} dtype mismatch: expected {RECORD_DTYPE.itemsize}B, "
+                    f"got {rec_mm.dtype.itemsize}B. Re-run preprocessing."
+                )
+            n = int(rec_mm.shape[0])
+            del rec_mm
+            infos.append(ShardInfo(rec_path, idx_path, off_path, n))
+            starts.append(cursor)
+            cursor += n
+            ends.append(cursor)
+
+        self.shards = infos
+        self._shard_starts = np.asarray(starts, dtype=np.int64)
+        self._shard_ends = np.asarray(ends, dtype=np.int64)
+        self._length = cursor
+        self._mmaps: list[tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None
+
+    def _ensure_open(self) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+        if self._mmaps is None:
+            self._mmaps = [
+                (
+                    np.load(s.records_path, mmap_mode="r"),
+                    np.load(s.legal_indices_path, mmap_mode="r"),
+                    np.load(s.legal_offsets_path, mmap_mode="r"),
+                )
+                for s in self.shards
+            ]
+        return self._mmaps
+
+    def __len__(self) -> int:
+        return self._length
+
+    def get_raw(self, idx: int) -> tuple[np.void, np.ndarray]:
+        """Return `(record, legal_indices_uint16)` for global index `idx`."""
+        if idx < 0:
+            idx += self._length
+        if not (0 <= idx < self._length):
+            raise IndexError(f"Index {idx} out of range for split size {self._length}")
+
+        shard_idx = int(np.searchsorted(self._shard_ends, idx, side="right"))
+        local_idx = idx - int(self._shard_starts[shard_idx])
+        rec_mm, idx_mm, off_mm = self._ensure_open()[shard_idx]
+        start = int(off_mm[local_idx])
+        end = int(off_mm[local_idx + 1])
+        return rec_mm[local_idx], idx_mm[start:end]
+
+
+class ShardedSplitWriter:
+    """Streams records + CSR legal move indices into shuffled `.npy` shards."""
 
     def __init__(
         self,
-        path: Path,
-        buffer_size: int = 65536,
+        split_dir: Path,
+        shard_size: int = 65536,
         shuffle_seed: int | None = None,
     ) -> None:
-        self.path = path
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._fp = path.open("wb")
-        self._buf = np.empty(buffer_size, dtype=RECORD_DTYPE)
-        self._buf_len = 0
+        if shard_size < 1:
+            raise ValueError(f"shard_size must be >= 1, got {shard_size}")
+        self.split_dir = split_dir
+        self.split_dir.mkdir(parents=True, exist_ok=True)
+        self.shard_size = shard_size
         self._rng = (
             np.random.default_rng(shuffle_seed) if shuffle_seed is not None else None
         )
-        self.total_written = 0
 
-    def append_many(self, records: np.ndarray) -> None:
+        self._rec_buf: list[np.ndarray] = []
+        self._legal_chunks: list[np.ndarray] = []
+        self._buf_count = 0
+        self.num_shards = 0
+        self.total_written = 0
+        self.total_bytes = 0
+
+    def append_game(
+        self,
+        records: np.ndarray,
+        legal_lists: list[np.ndarray],
+    ) -> None:
+        """Append all positions of a game, flushing full shards automatically."""
         n = len(records)
         if n == 0:
             return
+        if len(legal_lists) != n:
+            raise ValueError("records and legal_lists length mismatch")
+
         idx = 0
         while idx < n:
-            space = len(self._buf) - self._buf_len
+            space = self.shard_size - self._buf_count
             take = min(space, n - idx)
-            self._buf[self._buf_len : self._buf_len + take] = records[idx : idx + take]
-            self._buf_len += take
+            self._rec_buf.append(records[idx : idx + take])
+            self._legal_chunks.extend(legal_lists[idx : idx + take])
+            self._buf_count += take
             idx += take
-            if self._buf_len == len(self._buf):
+            if self._buf_count >= self.shard_size:
                 self.flush()
 
     def flush(self) -> None:
-        if self._buf_len == 0:
+        if self._buf_count == 0:
             return
-        view = self._buf[: self._buf_len]
-        if self._rng is not None:
-            self._rng.shuffle(view)
-        self._fp.write(view.tobytes())
-        self.total_written += self._buf_len
-        self._buf_len = 0
+
+        rec_arr = np.concatenate(self._rec_buf, axis=0)
+        legal_list = self._legal_chunks
+        n = len(rec_arr)
+
+        if self._rng is not None and n > 1:
+            perm = self._rng.permutation(n)
+            rec_arr = rec_arr[perm]
+            legal_list = [legal_list[i] for i in perm.tolist()]
+
+        lengths = np.fromiter((len(x) for x in legal_list), dtype=np.uint32, count=n)
+        offsets = np.empty(n + 1, dtype=np.uint32)
+        offsets[0] = 0
+        np.cumsum(lengths, out=offsets[1:])
+        total_legal = int(offsets[-1])
+        legal_indices = (
+            np.concatenate(legal_list, axis=0).astype(np.uint16, copy=False)
+            if total_legal > 0
+            else np.empty(0, dtype=np.uint16)
+        )
+
+        prefix = f"shard_{self.num_shards:04d}"
+        rec_path = self.split_dir / f"{prefix}_records.npy"
+        idx_path = self.split_dir / f"{prefix}_legal_indices.npy"
+        off_path = self.split_dir / f"{prefix}_legal_offsets.npy"
+
+        np.save(rec_path, rec_arr)
+        np.save(idx_path, legal_indices)
+        np.save(off_path, offsets)
+
+        self.total_bytes += (
+            rec_path.stat().st_size
+            + idx_path.stat().st_size
+            + off_path.stat().st_size
+        )
+        self.num_shards += 1
+        self.total_written += n
+        self._rec_buf.clear()
+        self._legal_chunks.clear()
+        self._buf_count = 0
 
     def close(self) -> None:
         self.flush()
-        self._fp.close()
 
-    def __enter__(self) -> "BufferedRecordWriter":
+    def __enter__(self) -> "ShardedSplitWriter":
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:

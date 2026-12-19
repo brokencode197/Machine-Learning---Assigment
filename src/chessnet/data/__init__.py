@@ -1,13 +1,22 @@
-from .dataloader import BlockShuffleSampler, ChessDataLoader
 from .dataset import ChessDataset, ChessNumpyDataset
-from .storage import RECORD_DTYPE, load_meta, open_split_memmap
+from .storage import (
+    DATASET_VERSION,
+    RECORD_DTYPE,
+    STORAGE_FORMAT,
+    ShardedSplitReader,
+    ShardedSplitWriter,
+    decode_record,
+    load_meta,
+)
 
 __all__ = [
+    "DATASET_VERSION",
     "RECORD_DTYPE",
-    "BlockShuffleSampler",
-    "ChessDataLoader",
+    "STORAGE_FORMAT",
     "ChessDataset",
     "ChessNumpyDataset",
+    "ShardedSplitReader",
+    "ShardedSplitWriter",
+    "decode_record",
     "load_meta",
-    "open_split_memmap",
 ]

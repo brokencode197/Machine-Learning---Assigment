@@ -1,14 +1,16 @@
-"""Plane-based chess input representations (Table 3 of Czech et al., 2024).
+"""Plane-based chess input representations for Lc0 (112) and AlphaZero-FX (51).
 
-Implements both:
-- version="v1" (Inputs V1.0 without `is960`): 38 planes of shape (38, 8, 8)
-- version="v2" (Inputs V2.0 without `is960`): 51 planes of shape (51, 8, 8)
+Implements:
+- version="lc0"  (Lc0 INPUT_CLASSICAL_112_PLANE): 112 planes of shape (112, 8, 8)
+- version="v2"   (Czech et al., 2024 Inputs V2.0 without `is960`): 51 planes of shape (51, 8, 8)
+- version="v1"   (Czech et al., 2024 Inputs V1.0 without `is960`): 38 planes of shape (38, 8, 8)
+- version="fx52" (V2.0 with all-zero `is960` plane for backward compatibility): 52 planes
 
-Orientation convention:
+Coordinate & orientation convention (shared by all encoders and `policy_map`):
 - Always from the active player's (P1) canonical perspective.
-- When Black is to move, all spatial planes are vertically mirrored (`rank -> 7 - rank`)
-  while files a..h are preserved, matching `policy_map.orient_square`.
-- Integer planes are scaled into [-1.0, 1.0] for numerical stability (Section 3).
+- Square index `sq = rank * 8 + file` maps to `planes[:, rank, file]`.
+- When Black is to move, all spatial planes are vertically mirrored (`rank -> 7 - rank`,
+  preserving files a..h and kingside/queenside castling sides), matching `orient_square`.
 """
 
 from __future__ import annotations
@@ -36,15 +38,15 @@ MATERIAL_PIECE_TYPES: tuple[int, ...] = (
     chess.QUEEN,
 )
 
-# Scaling reference maxima so all integer planes stay cleanly in [-1, 1]
+# Scaling reference maxima so all FX integer planes stay cleanly in [-1, 1]
 NO_PROGRESS_MAX = 100.0  # 50-move rule = 100 half-moves
-TOTAL_MOVE_MAX = 200.0  # fullmove number reference extreme
+TOTAL_MOVE_MAX = 200.0   # fullmove number reference extreme
 # Extreme counts per piece type (allows distinguishing promoted pieces cleanly)
-MATERIAL_MAX = np.array([8.0, 3.0, 3.0, 3.0, 2.0], dtype=np.float16)
+MATERIAL_MAX = np.array([8.0, 3.0, 3.0, 3.0, 2.0], dtype=np.float32)
 
 # Canonical checkerboard pattern (fixed across colors so it does not leak `Color*`)
 _ROWS, _COLS = np.indices((8, 8))
-CHECKERBOARD_PLANE: np.ndarray = ((_ROWS + _COLS) % 2 == 1).astype(np.float16)
+CHECKERBOARD_PLANE: np.ndarray = ((_ROWS + _COLS) % 2 == 1).astype(np.float32)
 
 _LAST_MOVE_NAMES: list[str] = []
 for _i in range(1, 9):
@@ -116,40 +118,66 @@ V2_PLANE_NAMES: tuple[str, ...] = (
     "p1_queen_count",
 )
 
-NUM_PLANES_V1 = len(V1_PLANE_NAMES)  # 38 (Table 3 V1.0 without is960)
-NUM_PLANES_V2 = len(V2_PLANE_NAMES)  # 51 (Table 3 V2.0 without is960)
+# Official Lc0 INPUT_CLASSICAL_112_PLANE layout (lc0/src/neural/encoder.cc)
+LC0_PLANE_NAMES: tuple[str, ...] = (
+    *(
+        f"history_{h}_{name}"
+        for h in range(8)
+        for name in (*V1_PLANE_NAMES[:12], "repetition")
+    ),
+    "p1_castling_queenside",
+    "p1_castling_kingside",
+    "p2_castling_queenside",
+    "p2_castling_kingside",
+    "black_to_move",
+    "rule50",
+    "unused",
+    "all_ones",
+)
+
+NUM_PLANES_V1 = len(V1_PLANE_NAMES)    # 38 (Table 3 V1.0 without is960)
+NUM_PLANES_V2 = len(V2_PLANE_NAMES)    # 51 (Table 3 V2.0 without is960)
+NUM_PLANES_LC0 = len(LC0_PLANE_NAMES)  # 112 (Lc0 classical 112-plane)
 
 assert NUM_PLANES_V1 == 38
 assert NUM_PLANES_V2 == 51
+assert NUM_PLANES_LC0 == 112
+
+# Sentinel value for an empty square index in compact uint8 storage
+EMPTY_SQUARE = 255
 
 
 def get_num_planes(version: VersionType) -> int:
     if version == "lc0":
-        return 112
+        return NUM_PLANES_LC0
     if version == "fx52":
         return 52
     if version == "v1":
         return NUM_PLANES_V1
     if version == "v2":
         return NUM_PLANES_V2
-    raise ValueError(f"Unknown representation version: {version!r}. Use 'v1' or 'v2'.")
+    raise ValueError(
+        f"Unknown representation version: {version!r}. Expected 'lc0', 'v2', 'v1', or 'fx52'."
+    )
 
 
 def get_plane_names(version: VersionType) -> tuple[str, ...]:
     if version == "lc0":
-        return tuple(f"history_{i}_{name}" for i in range(8) for name in (*V1_PLANE_NAMES[:12], "repetition")) + ("p1_queenside", "p1_kingside", "p2_queenside", "p2_kingside", "black_to_move", "rule50", "unused", "ones")
+        return LC0_PLANE_NAMES
     if version == "fx52":
         return V2_PLANE_NAMES[:36] + ("is960",) + V2_PLANE_NAMES[36:]
     if version == "v1":
         return V1_PLANE_NAMES
     if version == "v2":
         return V2_PLANE_NAMES
-    raise ValueError(f"Unknown representation version: {version!r}. Use 'v1' or 'v2'.")
+    raise ValueError(
+        f"Unknown representation version: {version!r}. Expected 'lc0', 'v2', 'v1', or 'fx52'."
+    )
 
 
 def bitboards_to_planes(
     bitboards: np.ndarray,
-    dtype: np.dtype | type = np.float16,
+    dtype: np.dtype | type = np.float32,
 ) -> np.ndarray:
     """Unpack 1D uint64 bitboards of shape (K,) into planes (K, 8, 8) of `dtype`.
 
@@ -161,27 +189,23 @@ def bitboards_to_planes(
 
 
 def scale_no_progress(halfmove_clock: int | float) -> float:
-    """Scale FEN halfmove clock [0, 100] -> [-1.0, 1.0]."""
+    """Scale FEN halfmove clock [0, 100] -> [-1.0, 1.0] (for FX V1/V2)."""
     return float(np.clip((halfmove_clock / (NO_PROGRESS_MAX * 0.5)) - 1.0, -1.0, 1.0))
 
 
 def scale_total_moves(fullmove_number: int | float) -> float:
-    """Scale UCI fullmove number [0, 200] -> [-1.0, 1.0]."""
+    """Scale UCI fullmove number [0, 200] -> [-1.0, 1.0] (for V1)."""
     return float(np.clip((fullmove_number / (TOTAL_MOVE_MAX * 0.5)) - 1.0, -1.0, 1.0))
 
 
 def scale_material_diff(diff: np.ndarray) -> np.ndarray:
     """Scale P1 - P2 material difference per piece type into [-1.0, 1.0]."""
-    return np.clip(diff.astype(np.float16) / MATERIAL_MAX, np.float16(-1.0), np.float16(1.0))
+    return np.clip(diff.astype(np.float32) / MATERIAL_MAX, -1.0, 1.0)
 
 
 def scale_material_count(counts: np.ndarray) -> np.ndarray:
     """Scale P1 material count per piece type into [-1.0, 1.0]."""
-    return np.clip(
-        np.float16(2.0) * (counts.astype(np.float16) / MATERIAL_MAX) - np.float16(1.0),
-        np.float16(-1.0),
-        np.float16(1.0),
-    )
+    return np.clip(2.0 * (counts.astype(np.float32) / MATERIAL_MAX) - 1.0, -1.0, 1.0)
 
 
 def _orient_bb(bb: int, turn: chess.Color) -> int:
@@ -199,35 +223,93 @@ def has_opposite_color_bishops(board: chess.Board) -> bool:
     return w_light != b_light
 
 
-# Sentinel value for an empty square index in compact uint8 storage
-EMPTY_SQUARE = 255
+def board_piece_bitboards_wb(board: chess.Board) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """Return raw (unoriented) 6-tuples of bitboards `(white_bbs, black_bbs)`."""
+    w = tuple(int(board.pieces_mask(pt, chess.WHITE)) for pt in PIECE_TYPES)
+    b = tuple(int(board.pieces_mask(pt, chess.BLACK)) for pt in PIECE_TYPES)
+    return w, b
+
+
+def extract_lc0_history(
+    board: chess.Board,
+    history_states: Sequence[tuple[tuple[int, ...], tuple[int, ...], bool]] | None = None,
+) -> tuple[np.ndarray, int]:
+    """Extract canonical 8-step Lc0 history bitboards `(8, 12)` and repetition mask `uint8`.
+
+    Args:
+        board: Current chess board (provides current side-to-move orientation).
+        history_states: Optional sequence of recent `(white_bbs, black_bbs, is_rep)`
+            snapshots in chronological order (oldest -> newest, last element = current board).
+            When supplied during PGN replay, avoids copying/popping `board` and avoids
+            O(ply) repetition scans.
+
+    Returns:
+        history_bb: uint64 array of shape `(8, 12)` where `history_bb[0]` is the current
+            position and `history_bb[h]` (`h = 1..7`) is `h` plies ago, all oriented to
+            current `board.turn` (`[0..5]` = P1 pieces, `[6..11]` = P2 pieces).
+        history_reps: uint8 bitmask where bit `h` is 1 iff position `t - h` had occurred
+            at least once previously (`repetition_count >= 2`).
+    """
+    turn = board.turn
+    history_bb = np.zeros((8, 12), dtype=np.uint64)
+    history_reps = 0
+
+    if history_states is not None:
+        n = len(history_states)
+        steps = min(8, n)
+        for h in range(steps):
+            w_bbs, b_bbs, is_rep = history_states[n - 1 - h]
+            p1_bbs, p2_bbs = (w_bbs, b_bbs) if turn == chess.WHITE else (b_bbs, w_bbs)
+            for i in range(6):
+                history_bb[h, i] = _orient_bb(p1_bbs[i], turn)
+                history_bb[h, 6 + i] = _orient_bb(p2_bbs[i], turn)
+            if is_rep:
+                history_reps |= 1 << h
+        return history_bb, history_reps
+
+    # Standalone fallback: pop a copy of `board` up to 7 times
+    p1 = turn
+    p2 = not turn
+    b = board.copy(stack=True)
+    for h in range(8):
+        for i, pt in enumerate(PIECE_TYPES):
+            history_bb[h, i] = _orient_bb(int(b.pieces_mask(pt, p1)), turn)
+            history_bb[h, 6 + i] = _orient_bb(int(b.pieces_mask(pt, p2)), turn)
+        if b.is_repetition(2):
+            history_reps |= 1 << h
+        if not b.move_stack:
+            break
+        b.pop()
+
+    return history_bb, history_reps
 
 
 def extract_raw_features(
     board: chess.Board,
     last_moves: Sequence[chess.Move] | None = None,
     repetition_count: int | None = None,
-) -> tuple[np.ndarray, int, np.ndarray, np.ndarray, int, int, int, np.ndarray, np.ndarray]:
-    """Extract canonical raw features from `board` for compact 133-byte storage or encoding.
+    history_states: Sequence[tuple[tuple[int, ...], tuple[int, ...], bool]] | None = None,
+) -> tuple[
+    np.ndarray,
+    int,
+    int,
+    np.ndarray,
+    np.ndarray,
+    int,
+    int,
+    int,
+    np.ndarray,
+    np.ndarray,
+]:
+    """Extract unified canonical raw features supporting Lc0 (112), FX (51), and V1 (38).
 
     Returns:
-        pieces_bb: uint64 array of length 12:
-            [0..5]  P1 pieces (P, N, B, R, Q, K)
-            [6..11] P2 pieces (P, N, B, R, Q, K)
+        history_bb: uint64 array of shape `(8, 12)` (history_bb[0] = current board P1+P2)
+        history_reps: uint8 bitmask (bit h = repetition>=2 at step t-h)
         ep_sq: uint8 oriented en-passant square in [0, 63], or 255 if none
-        last_moves_sq: uint8 array of length 16:
-            oriented (origin_sq, target_sq) for last 8 moves (most recent first), 255 if empty
-        checkers_sq: uint8 array of length 2:
-            oriented checker squares (max 2 in legal chess), 255 if empty
-        flags: uint8 bitfield:
-            bit 0: rep_1 (position occurred >= 2 times)
-            bit 1: rep_2 (position occurred >= 3 times)
-            bit 2: is_white (color)
-            bit 3: p1_castling_kingside
-            bit 4: p1_castling_queenside
-            bit 5: p2_castling_kingside
-            bit 6: p2_castling_queenside
-            bit 7: opposite_color_bishops
+        last_moves_sq: uint8 array of length 16 (oriented origin/target of last 8 moves)
+        checkers_sq: uint8 array of length 2 (oriented checker squares, 255 if empty)
+        flags: uint8 bitfield (rep1, rep2, is_white, p1_ck, p1_cq, p2_ck, p2_cq, ocb)
         fullmove_number: uint8 (clipped to 255; TOTAL_MOVE_MAX=200)
         halfmove_clock: uint8 (clipped to 255; NO_PROGRESS_MAX=100)
         p1_mat_count: int8 array of length 5 (P, N, B, R, Q)
@@ -237,25 +319,20 @@ def extract_raw_features(
     p1 = turn
     p2 = not turn
 
-    pieces_bb = np.zeros(12, dtype=np.uint64)
+    history_bb, history_reps = extract_lc0_history(board, history_states=history_states)
+
     p1_counts = np.zeros(5, dtype=np.int8)
     p2_counts = np.zeros(5, dtype=np.int8)
+    for i in range(5):
+        p1_counts[i] = int(history_bb[0, i]).bit_count()
+        p2_counts[i] = int(history_bb[0, 6 + i]).bit_count()
 
-    for i, pt in enumerate(PIECE_TYPES):
-        m1 = int(board.pieces_mask(pt, p1))
-        m2 = int(board.pieces_mask(pt, p2))
-        pieces_bb[i] = _orient_bb(m1, turn)
-        pieces_bb[6 + i] = _orient_bb(m2, turn)
-        if i < 5:
-            p1_counts[i] = m1.bit_count()
-            p2_counts[i] = m2.bit_count()
-
-    # En-passant square (single square -> 1 byte uint8)
+    # En-passant square (only if legal en-passant capture is actually possible)
     ep_sq = EMPTY_SQUARE
     if board.ep_square is not None and board.has_legal_en_passant():
         ep_sq = board.ep_square if turn == chess.WHITE else chess.square_mirror(board.ep_square)
 
-    # Last 8 moves (16 single squares -> 16 bytes uint8)
+    # Last 8 moves (most recent first)
     last_moves_sq = np.full(16, EMPTY_SQUARE, dtype=np.uint8)
     history = board.move_stack if last_moves is None else last_moves
     hist_len = len(history)
@@ -269,7 +346,7 @@ def extract_raw_features(
             mv.to_square if turn == chess.WHITE else chess.square_mirror(mv.to_square)
         )
 
-    # Checkers (at most 2 in legal chess -> 2 bytes uint8)
+    # Checkers (at most 2 in legal chess)
     checkers_sq = np.full(2, EMPTY_SQUARE, dtype=np.uint8)
     checkers = board.checkers()
     if checkers:
@@ -278,12 +355,12 @@ def extract_raw_features(
                 break
             checkers_sq[i] = sq if turn == chess.WHITE else chess.square_mirror(sq)
 
-    # Repetitions
+    # Repetitions at current ply
     if repetition_count is not None:
         rep_1 = repetition_count >= 2
         rep_2 = repetition_count >= 3
     else:
-        rep_1 = board.is_repetition(2)
+        rep_1 = bool(history_reps & 1)
         rep_2 = board.is_repetition(3) if rep_1 else False
 
     flags = (
@@ -302,7 +379,8 @@ def extract_raw_features(
     mat_diff = (p1_counts - p2_counts).astype(np.int8)
 
     return (
-        pieces_bb,
+        history_bb,
+        history_reps,
         ep_sq,
         last_moves_sq,
         checkers_sq,
@@ -312,6 +390,51 @@ def extract_raw_features(
         p1_counts,
         mat_diff,
     )
+
+
+def decode_lc0_from_raw(
+    history_bb: np.ndarray,
+    history_reps: int,
+    flags: int,
+    halfmove_clock: int,
+    dtype: np.dtype | type = np.float32,
+) -> np.ndarray:
+    """Reconstruct exact Lc0 classical (112, 8, 8) tensor from compact raw features.
+
+    Matches official Lc0 `INPUT_CLASSICAL_112_PLANE` (`lc0/src/neural/encoder.cc`):
+    - Planes 0..103 : 8 history steps x (6 P1 pieces, 6 P2 pieces, 1 repetition plane)
+    - Plane 104     : P1 queenside castling (O-O-O)
+    - Plane 105     : P1 kingside castling (O-O)
+    - Plane 106     : P2 queenside castling (O-O-O)
+    - Plane 107     : P2 kingside castling (O-O)
+    - Plane 108     : Black to move (1.0 if Black, 0.0 if White)
+    - Plane 109     : Rule-50 halfmove clock normalized as `min(halfmove_clock, 100) / 100.0`
+    - Plane 110     : Unused (all 0.0)
+    - Plane 111     : All 1.0 (board edge reference)
+    """
+    out = np.zeros((NUM_PLANES_LC0, 8, 8), dtype=dtype)
+    piece_planes = bitboards_to_planes(history_bb.reshape(96), dtype=dtype).reshape(8, 12, 8, 8)
+    for h in range(8):
+        base = h * 13
+        out[base : base + 12] = piece_planes[h]
+        if (history_reps >> h) & 1:
+            out[base + 12] = 1.0
+
+    # Auxiliary planes 104..111
+    if (flags >> 4) & 1:
+        out[104] = 1.0  # P1 queenside castling
+    if (flags >> 3) & 1:
+        out[105] = 1.0  # P1 kingside castling
+    if (flags >> 6) & 1:
+        out[106] = 1.0  # P2 queenside castling
+    if (flags >> 5) & 1:
+        out[107] = 1.0  # P2 kingside castling
+    if not ((flags >> 2) & 1):
+        out[108] = 1.0  # Black to move
+    out[109] = min(int(halfmove_clock), 100) / 100.0
+    # out[110] remains 0.0 (unused)
+    out[111] = 1.0
+    return out
 
 
 def decode_planes_from_raw(
@@ -325,16 +448,14 @@ def decode_planes_from_raw(
     p1_mat_count: np.ndarray,
     p1_mat_diff: np.ndarray,
     version: VersionType = "v2",
-    dtype: np.dtype | type = np.float16,
+    dtype: np.dtype | type = np.float32,
 ) -> np.ndarray:
-    """Reconstruct exact (C, 8, 8) tensor from compact raw features.
-
-    Args:
-        version: "v1" -> (38, 8, 8), "v2" -> (51, 8, 8) (both omit `is960`).
-        dtype: Output NumPy floating dtype (default `np.float16`).
-    """
-    if version not in ("v1", "v2"):
-        raise ValueError(f"Unknown version: {version!r}. Expected 'v1' or 'v2'.")
+    """Reconstruct exact (C, 8, 8) tensor for `v1` (38), `v2` (51), or `fx52` (52)."""
+    if version not in ("v1", "v2", "fx52"):
+        raise ValueError(
+            f"decode_planes_from_raw expects 'v1', 'v2', or 'fx52', got {version!r}. "
+            "Use `decode_lc0_from_raw` for 'lc0'."
+        )
 
     rep_1 = float((flags >> 0) & 1)
     rep_2 = float((flags >> 1) & 1)
@@ -367,7 +488,7 @@ def decode_planes_from_raw(
                 out[22 + k, sq >> 3, sq & 7] = 1.0
         return out
 
-    # version == "v2" (51 planes)
+    # version == "v2" (51 planes) or "fx52" (52 planes with zero is960 at index 36)
     v2_bbs = np.empty(14, dtype=np.uint64)
     v2_bbs[:12] = pieces_bb
     v2_bbs[12] = np.bitwise_or.reduce(pieces_bb[0:6])
@@ -405,7 +526,39 @@ def decode_planes_from_raw(
     mat_count_scaled = scale_material_count(p1_mat_count)
     for i in range(5):
         out[46 + i] = mat_count_scaled[i]
+
+    if version == "fx52":
+        return np.concatenate(
+            (out[:36], np.zeros((1, 8, 8), dtype=dtype), out[36:]),
+            axis=0,
+        )
     return out
+
+
+def encode_lc0(
+    board: chess.Board,
+    dtype: np.dtype | type = np.float32,
+    history_states: Sequence[tuple[tuple[int, ...], tuple[int, ...], bool]] | None = None,
+) -> np.ndarray:
+    """Encode a `chess.Board` directly into Lc0 classical (112, 8, 8) tensor."""
+    turn = board.turn
+    p1 = turn
+    p2 = not turn
+    history_bb, history_reps = extract_lc0_history(board, history_states=history_states)
+    flags = (
+        (int(turn == chess.WHITE) << 2)
+        | (int(board.has_kingside_castling_rights(p1)) << 3)
+        | (int(board.has_queenside_castling_rights(p1)) << 4)
+        | (int(board.has_kingside_castling_rights(p2)) << 5)
+        | (int(board.has_queenside_castling_rights(p2)) << 6)
+    )
+    return decode_lc0_from_raw(
+        history_bb=history_bb,
+        history_reps=history_reps,
+        flags=flags,
+        halfmove_clock=int(board.halfmove_clock),
+        dtype=dtype,
+    )
 
 
 def encode_board(
@@ -413,40 +566,35 @@ def encode_board(
     version: VersionType = "v2",
     last_moves: Sequence[chess.Move] | None = None,
     repetition_count: int | None = None,
-    dtype: np.dtype | type = np.float16,
+    dtype: np.dtype | type = np.float32,
 ) -> np.ndarray:
-    """Encode a `chess.Board` directly into a (38, 8, 8) or (51, 8, 8) tensor."""
+    """Encode a `chess.Board` directly into `(C, 8, 8)` tensor (`lc0`=112, `v2`=51, `v1`=38)."""
     if version == "lc0":
         return encode_lc0(board, dtype=dtype)
-    if version == "fx52":
-        x = encode_board(board, "v2", last_moves, repetition_count, dtype)
-        return np.concatenate((x[:36], np.zeros((1,8,8), dtype=dtype), x[36:]))
-    raw = extract_raw_features(
+    (
+        history_bb,
+        _history_reps,
+        ep_sq,
+        last_moves_sq,
+        checkers_sq,
+        flags,
+        fullmove,
+        halfmove,
+        p1_counts,
+        mat_diff,
+    ) = extract_raw_features(
         board, last_moves=last_moves, repetition_count=repetition_count
     )
-    return decode_planes_from_raw(*raw, version=version, dtype=dtype)
-
-def encode_lc0(board: chess.Board, dtype=np.float16) -> np.ndarray:
-    """Classical 112-plane history representation, fixed current-player orientation.
-    Missing history is zero-filled; rule50 is normalized by 100.
-    """
-    out = np.zeros((112, 8, 8), dtype=dtype)
-    turn = board.turn
-    b = board.copy(stack=True)
-    for h in range(8):
-        for side, color in enumerate((turn, not turn)):
-            for j, piece in enumerate(PIECE_TYPES):
-                for sq in b.pieces(piece, color):
-                    sq = sq if turn else chess.square_mirror(sq)
-                    out[h*13+side*6+j, sq//8, sq%8] = 1
-        out[h*13+12] = b.is_repetition(2)
-        if not b.move_stack:
-            break
-        b.pop()
-    out[104:108] = np.asarray([board.has_queenside_castling_rights(turn),
-        board.has_kingside_castling_rights(turn), board.has_queenside_castling_rights(not turn),
-        board.has_kingside_castling_rights(not turn)], dtype=dtype)[:,None,None]
-    out[108] = not turn
-    out[109] = min(board.halfmove_clock, 100)/100
-    out[111] = 1
-    return out
+    return decode_planes_from_raw(
+        pieces_bb=history_bb[0],
+        ep_sq=ep_sq,
+        last_moves_sq=last_moves_sq,
+        checkers_sq=checkers_sq,
+        flags=flags,
+        fullmove_number=fullmove,
+        halfmove_clock=halfmove,
+        p1_mat_count=p1_counts,
+        p1_mat_diff=mat_diff,
+        version=version,
+        dtype=dtype,
+    )

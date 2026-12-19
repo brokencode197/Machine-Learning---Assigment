@@ -70,6 +70,22 @@ def test_mirror_symmetry_same_policy_index() -> None:
         assert encode_move(w_move, chess.WHITE) == encode_move(b_move, chess.BLACK)
 
 
+def test_policy_head_flatten_order_compatibility() -> None:
+    """Verify `square_index * 73 + move_plane` matches ChessNet.policy permute+reshape."""
+    torch = pytest.importorskip("torch")
+    # Build a synthetic (1, 73, 8, 8) tensor where channel p at (rank, file) holds unique value
+    grid = torch.zeros((1, 73, 8, 8), dtype=torch.int64)
+    for rank in range(8):
+        for file in range(8):
+            sq = rank * 8 + file
+            for plane in range(73):
+                grid[0, plane, rank, file] = sq * 73 + plane
+
+    flat = grid.permute(0, 2, 3, 1).reshape(1, POLICY_SIZE)
+    expected = torch.arange(POLICY_SIZE, dtype=torch.int64).unsqueeze(0)
+    assert torch.equal(flat, expected)
+
+
 def test_real_kingbase_games_roundtrip() -> None:
     """Roundtrip every legal move across 15 real KingBase games."""
     pgn_path = Path("KingBaseLite2019-A80-A99.pgn")
