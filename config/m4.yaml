@@ -1,0 +1,12 @@
+# 51 planes, KRB 5x5
+model: m4
+data_dir: datasets/processed/experiment_30k
+epochs: 10
+batch_size: 256
+patience: 0
+learning_rate: 0.001
+weight_decay: 0.0001
+policy_weight: 0.988
+value_weight: 0.010
+plies_weight: 0.002
+seed: 42

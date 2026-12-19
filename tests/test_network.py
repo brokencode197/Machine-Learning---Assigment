@@ -81,3 +81,19 @@ def test_network_rejects_wrong_input_shape() -> None:
     model = ChessNet(version="v1", channels=8, blocks=1)
     with pytest.raises(ValueError, match="Expected input shape"):
         model(torch.zeros((1, 39, 8, 8)))
+
+
+def test_illegal_logits_do_not_affect_loss_rank_or_gradients() -> None:
+    batch = {
+        "legal_mask": torch.tensor([[True, True, False, False, False, False, False]]),
+        "policy": torch.tensor([0]),
+        "value": torch.tensor([0.0]),
+    }
+    for illegal_score in (-100.0, 100.0):
+        logits = torch.tensor([[2.0, 1.0] + [illegal_score] * 5], requires_grad=True)
+        losses = supervised_losses(logits, torch.zeros(1), batch)
+        expected = torch.nn.functional.cross_entropy(logits[:, :2], batch["policy"])
+        torch.testing.assert_close(losses["policy_loss"], expected)
+        assert losses["policy_top1_correct"] == losses["policy_top5_correct"] == 1
+        losses["loss"].backward()
+        assert logits.grad[:, 2:].count_nonzero() == 0

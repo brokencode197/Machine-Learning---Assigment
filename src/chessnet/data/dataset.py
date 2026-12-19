@@ -19,6 +19,8 @@ import numpy as np
 
 from chessnet.data.storage import (
     RECORD_DTYPE,
+    GAME_RECORD_DTYPE,
+    GAME_STORAGE_FORMAT,
     STORAGE_FORMAT,
     ShardedSplitReader,
     decode_record,
@@ -61,23 +63,32 @@ class ChessNumpyDataset:
         self.num_planes = get_num_planes(version)
 
         meta = load_meta(self.data_dir)
-        if meta.get("storage_format") != STORAGE_FORMAT or (
-            meta.get("record_itemsize_bytes") != RECORD_DTYPE.itemsize
+        self.game_order = meta.get("storage_format") == GAME_STORAGE_FORMAT
+        record_dtype = GAME_RECORD_DTYPE if self.game_order else RECORD_DTYPE
+        if meta.get("storage_format") not in (STORAGE_FORMAT, GAME_STORAGE_FORMAT) or (
+            meta.get("record_itemsize_bytes") != record_dtype.itemsize
         ):
             raise ValueError(
                 f"Dataset format mismatch in {self.data_dir}: expected "
-                f"{STORAGE_FORMAT} ({RECORD_DTYPE.itemsize}B), got "
+                f"a supported shard format and its matching record size, got "
                 f"{meta.get('storage_format')} ({meta.get('record_itemsize_bytes')}B). "
                 "Rerun preprocessing into a new directory."
             )
         self.shard_size: int = int(meta.get("shard_size", 65536))
-        self._reader = ShardedSplitReader(self.data_dir, self.split)
+        self._reader = ShardedSplitReader(self.data_dir, self.split, record_dtype)
+        expected = meta["stats"]["splits"][split]["positions"]
+        if len(self._reader) != expected:
+            raise ValueError(f"{split} split has {len(self._reader)} records, metadata declares {expected}")
 
     def __len__(self) -> int:
         return len(self._reader)
 
     def __getitem__(self, idx: int) -> dict[str, Any]:
-        rec, legal_idx = self._reader.get_raw(idx)
+        history = None
+        if self.game_order:
+            rec, legal_idx, history = self._reader.get_game_record(idx, self.version)
+        else:
+            rec, legal_idx = self._reader.get_raw(idx)
         return decode_record(
             rec,
             version=self.version,
@@ -85,6 +96,7 @@ class ChessNumpyDataset:
             max_ply_norm=self.max_ply_norm,
             dtype=self.dtype,
             legal_indices=legal_idx if self.return_legal_mask else None,
+            history_bb=history,
         )
 
 

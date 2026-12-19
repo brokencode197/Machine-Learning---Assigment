@@ -138,7 +138,7 @@ def test_deduplication_and_no_game_leakage(tmp_path: Path) -> None:
     pgn_dir = tmp_path / "pgns"
     pgn_dir.mkdir()
     (pgn_dir / "sample.pgn").write_text(
-        pgn_text * 4 + game_b + game_c + blitz_game, encoding="latin-1"
+        pgn_text * 4 + game_b + game_c + blitz_game + pgn_text.replace("6. Re1 b5", "6. Bh6"), encoding="latin-1"
     )
 
     out_dir = tmp_path / "out"
@@ -159,8 +159,11 @@ def test_deduplication_and_no_game_leakage(tmp_path: Path) -> None:
         show_progress=False,
     )
     assert stats.skipped_non_classical == 1
+    assert stats.skipped_corrupt == 1
     assert stats.skipped_duplicate == 3
     assert stats.games_kept == 3
+    with pytest.raises(FileExistsError, match="new output directory"):
+        preprocess_pgn_dir(pgn_dir, out_dir)
 
 
 def test_npy_shards_memmap_sample_alignment_and_four_models(tmp_path: Path) -> None:
@@ -276,11 +279,38 @@ def test_npy_shards_memmap_sample_alignment_and_four_models(tmp_path: Path) -> N
         )
         policy_logits, value_out = model(batch["planes"])
 
-        # Both unmasked (current training/losses.py) AND masked policy loss must be finite
         losses = supervised_losses(policy_logits, value_out, batch)
         masked_logits = policy_logits.masked_fill(~batch["legal_mask"], -1e9)
         masked_policy_loss = F.cross_entropy(masked_logits, batch["policy"])
 
         assert torch.isfinite(losses["loss"])
-        assert torch.isfinite(masked_policy_loss)
-        (losses["loss"] + 0.0 * masked_policy_loss).backward()
+        torch.testing.assert_close(losses["policy_loss"], masked_policy_loss)
+        losses["loss"].backward()
+
+
+def test_game_order_history_matches_both_encoders_across_games_and_shards(tmp_path: Path) -> None:
+    import io
+
+    from chessnet.data.storage import GAME_RECORD_DTYPE, ShardedSplitReader, ShardedSplitWriter
+
+    moves = [
+        "1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 5. e4 e5 1-0",
+        "1. d4 d5 2. c4 e6 1-0",
+    ]
+    expected = []
+    with ShardedSplitWriter(tmp_path / "train", shard_size=15, shuffle_seed=42, game_order=True) as writer:
+        for text in [*moves, *moves]:
+            game = chess.pgn.read_game(io.StringIO(text))
+            records, legal, _ = extract_game_samples(game, white_wdl=2, min_plies=1)
+            writer.append_game(records, legal)
+            expected.extend(zip(records, legal))
+
+    reader = ShardedSplitReader(tmp_path, "train", GAME_RECORD_DTYPE)
+    assert len(reader.shards) > 1
+    for idx, (old, legal) in enumerate(expected):
+        for version in ("lc0", "v2"):
+            rec, indices, history = reader.get_game_record(idx, version)
+            baseline = decode_record(old, version=version, legal_indices=legal)
+            compact = decode_record(rec, version=version, legal_indices=indices, history_bb=history)
+            for field in baseline:
+                np.testing.assert_array_equal(baseline[field], compact[field])

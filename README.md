@@ -8,14 +8,14 @@ Lc0 (`lc0`) follows the official `INPUT_CLASSICAL_112_PLANE` layout (`lc0/src/ne
 KRB uses nine trainable weights scattered into a dense 5x5 kernel; no custom CUDA.
 Policy head: 3x3 conv, BN, ReLU, 1x1 conv to 73 channels; square-major flatten to 4672 (`square_index * 73 + move_plane`), verified compatible with `policy_map.py`.
 WDLP: loss/draw/win logits (`0=Loss, 1=Draw, 2=Win`) and nonnegative normalized plies (`min(plies_left / 100, 2.0)`).
-Loss: policy CE + 0.01 WDL CE + 0.01 plies MSE (configurable experimental defaults).
+The supervised trainer uses 0.988 × legal-masked policy CE + 0.010 × WDL CE + 0.002 × plies MSE.
 AdamW, plateau scheduler, gradient clipping, optional CUDA AMP, best/latest checkpoints, resume, early stopping.
 
 ---
 
 ## Data Pipeline (aligned with `README_DATA.md`)
 
-- **Filtering:** Standard classical games only (`--min-elo 2200`, `--min-plies 10`, rejects rapid/blitz/bullet/fast events & `TimeControl < 1500s`, Chess960/variants, custom `FEN`, invalid results).
+- **Filtering:** Standard classical games only (`--min-elo 2200`, `--min-plies 10`, rejects rapid/blitz/bullet/fast events & `TimeControl < 1500s`, Chess960/variants, custom `FEN`, invalid results and PGN parse errors).
 - **Sampling & Deduplication:** Seeded **Reservoir Sampling** balanced across all ECO PGN files (`--sampling reservoir`) + canonical UCI move-sequence **game deduplication** before strict game-level `train / val / test` splitting.
 - **Unified NPY Shards (`np.load(..., mmap_mode="r")`):** Single preprocessed directory serves all 4 models (`m1–m4`) with identical sample IDs, splits, labels, and CSR legal move masks:
   ```text
@@ -40,21 +40,34 @@ pip install -r requirements.txt
 pip install --no-deps --no-build-isolation -e .
 
 # 1. Smoke dataset (500 classical games, reservoir sampled across all 15 KingBase ECO files)
-python scripts/preprocess.py --pgn-dir . --out-dir datasets/processed/smoke_500 --max-games 500 --min-elo 2200 --seed 42 --shard-size 8192
+python scripts/preprocess.py --pgn-dir datasets/raw/kingbase --out-dir datasets/processed/smoke_500 --max-games 500 --min-elo 2200 --seed 42 --shard-size 8192
 
 # 2. Full experiment dataset (30,000 classical games ≈ 2.46M positions, ~2.04 GB, ~15 min)
-python scripts/preprocess.py --pgn-dir . --out-dir datasets/processed/experiment_30k --max-games 30000 --min-elo 2200 --seed 42 --shard-size 65536
+python scripts/preprocess.py --pgn-dir datasets/raw/kingbase --out-dir datasets/processed/experiment_30k --max-games 30000 --min-elo 2200 --seed 42 --shard-size 65536
 
 # 3. Smoke training & full runs
-python scripts/train.py --model m1 --data-dir datasets/processed/smoke_500 --max-batches 2 --checkpoint checkpoints/smoke.pt
+python scripts/train.py --model m1 --data-dir datasets/processed/smoke_500 --epochs 1 --batch-size 4 --max-batches 2 --checkpoint checkpoints/smoke.pt
 for model in m1 m2 m3 m4; do
-  python scripts/train.py --model "$model" --data-dir datasets/processed/experiment_30k --epochs 10 --batch-size 64 --seed 42
+  python scripts/train.py --config "config/${model}.yaml" --data-dir datasets/processed/experiment_30k
 done
 ```
+
+For a GPU pilot on the processed experiment dataset, run
+`python scripts/train.py --config config/m3.yaml --device cuda --amp --epochs 1 --max-batches 8 --checkpoint checkpoints/pilot/m3.pt`.
+The metrics JSON records positions per second and peak allocated GPU memory (MiB) for each epoch phase.
+Fresh preprocessing runs use a new output directory. Resume checks the dataset metadata and policy objective recorded in the checkpoint.
 
 Add `--amp` on CUDA if desired. Add `--evaluate-test` only for final evaluation after tuning.
 Resume with `--resume checkpoints/m1_seed42.pt --epochs 20` and otherwise identical settings.
 Use identical data, seeds and training budget across models; set `--patience 0` to disable early stopping.
+
+### Optional game-ordered storage
+
+Add `--game-order` during preprocessing to store each position once and reconstruct
+Lc0 history on read. Each shard holds whole games. Training still shuffles sample
+indices. This mode supports `--sample-rate 1 --skip-opening-plies 0`; the reader
+detects the format from metadata. Point the usual train command at the new directory
+with `--data-dir`. Old datasets remain readable.
 
 ### Measured Benchmarks (`datasets/processed/smoke_500`, Windows laptop CPU)
 
