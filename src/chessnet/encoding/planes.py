@@ -46,7 +46,7 @@ MATERIAL_MAX = np.array([8.0, 3.0, 3.0, 3.0, 2.0], dtype=np.float32)
 
 # Canonical checkerboard pattern (fixed across colors so it does not leak `Color*`)
 _ROWS, _COLS = np.indices((8, 8))
-CHECKERBOARD_PLANE: np.ndarray = ((_ROWS + _COLS) % 2 == 1).astype(np.float32)
+CHECKERBOARD_PLANE: np.ndarray = ((_ROWS + _COLS) % 2 == 1).astype(np.float16)
 
 _LAST_MOVE_NAMES: list[str] = []
 for _i in range(1, 9):

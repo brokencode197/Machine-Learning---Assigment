@@ -93,14 +93,15 @@ def test_storage_roundtrip_lc0_v2_and_legal_mask() -> None:
         assert expected_mask[expected_policy]
 
         for version in ("lc0", "v2", "v1"):
-            direct = encode_board(board, version=version, dtype=np.float32)
+            direct = encode_board(board, version=version, dtype=np.float16)
             decoded = decode_record(
                 records[idx],
                 version=version,
-                dtype=np.float32,
+                dtype=np.float16,
                 legal_indices=legal_lists[idx],
             )
-            np.testing.assert_allclose(decoded["planes"], direct, atol=1e-6)
+            assert decoded["planes"].dtype == np.float16
+            np.testing.assert_array_equal(decoded["planes"], direct)
             assert decoded["policy"] == expected_policy
             np.testing.assert_array_equal(decoded["legal_mask"], expected_mask)
             assert decoded["legal_mask"][decoded["policy"]]

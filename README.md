@@ -63,11 +63,7 @@ Use identical data, seeds and training budget across models; set `--patience 0` 
 
 ### Optional game-ordered storage
 
-Add `--game-order` during preprocessing to store each position once and reconstruct
-Lc0 history on read. Each shard holds whole games. Training still shuffles sample
-indices. This mode supports `--sample-rate 1 --skip-opening-plies 0`; the reader
-detects the format from metadata. Point the usual train command at the new directory
-with `--data-dir`. Old datasets remain readable.
+Add `--game-order` during preprocessing to store each position once (`135 B` record + `~65 B` CSR legal mask ≈ **`~200 B/position`** → only **~470 MB** for 30,000 games, or **~16.5 GB** for all 1.08M classical KingBase games) and reconstruct Lc0 history on read. Each shard holds whole games. Training still shuffles sample indices. This mode supports `--sample-rate 1 --skip-opening-plies 0`; the reader detects the format from metadata. Point the usual train command at the new directory with `--data-dir`. Old datasets remain readable.
 
 ### Measured Benchmarks (`datasets/processed/smoke_500`, Windows laptop CPU)
 
