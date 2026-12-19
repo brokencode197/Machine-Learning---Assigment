@@ -9,12 +9,7 @@
 /shards/
 
 # Checkpoints & experiment artifacts
-/runs/
-/wandb/
-*.pt
-*.pth
-*.onnx
-*.engine
+
 
 # Python
 __pycache__/
