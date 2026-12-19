@@ -138,3 +138,14 @@ expansion: 6
 ├── loss.png            # Biểu đồ Train Loss vs Validation Loss (có đường nét đứt E1, E2... đánh dấu epoch)
 └── test.json           # Kết quả đánh giá tập test (chỉ tạo khi bật --evaluate-test)
 ```
+
+## Play a local game against a checkpoint
+
+With Flask installed, start the local CPU server from the repository root and open `http://127.0.0.1:8765`.
+
+```bash
+python scripts/play.py --checkpoint checkpoints/smoke.best.pt
+```
+
+Choose **Trắng** (White) or **Đen** (Black) and press **Chơi** (Play). Drag a piece or click it followed by its destination. The move panel records each turn. ChessNet plays its
+highest-scoring legal move according to the supervised policy head.

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đấu với ChessNet</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #161c1a; color: #f6f3e8; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; }
+  main { width: min(100% - 32px, 970px); margin: clamp(24px, 5vh, 56px) auto; }
+  h1 { font-size: clamp(26px, 5vw, 46px); letter-spacing: -.04em; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  #model { color: #adc3b7; margin: 0 0 24px; overflow-wrap: anywhere; }
+  .setup, aside { background: #242d28; border: 1px solid #3a4740; border-radius: 12px; }
+  .setup { max-width: 430px; padding: 24px; }
+  .setup fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+  .setup legend { font-weight: 650; margin-bottom: 12px; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .side { position: relative; }
+  .side input { position: absolute; top: 12px; right: 12px; accent-color: #b5d392; }
+  .side span { display: grid; gap: 5px; justify-items: center; padding: 16px; border: 1px solid #60756a; border-radius: 8px; cursor: pointer; }
+  .side input:checked + span { border-color: #b5d392; background: #344237; }
+  .side input:focus-visible + span { outline: 2px solid #b5d392; }
+  .side strong { font: 36px/1 "DejaVu Sans", "Segoe UI Symbol", sans-serif; }
+  #play { width: 100%; background: #b5d392; color: #162418; border-color: transparent; font-weight: 700; }
+  #setup-error { margin: 0 0 12px; color: #ffd0ca; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(215px, 260px); align-items: start; gap: 24px; }
+  #board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); width: min(100%, 72vh); max-width: 680px; aspect-ratio: 1; overflow: hidden; border-radius: 8px; container-type: inline-size; }
+  .square { appearance: none; position: relative; border: 0; border-radius: 0; min-width: 0; min-height: 0; padding: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; cursor: pointer; font: 700 9.4cqw/1 "DejaVu Sans", "Segoe UI Symbol", sans-serif; }
+  .light { background: #ebecd0; color: #526849; }
+  .dark { background: #779657; color: #f5f3dc; }
+  .piece { z-index: 1; }
+  .movable { cursor: grab; touch-action: none; user-select: none; }
+  .drag-source .piece { opacity: .3; }
+  .drag-ghost { position: fixed; pointer-events: none; transform: translate(-50%, -50%); z-index: 10; }
+  .white { color: #fff9e8; text-shadow: 0 1px 2px #161c1a, 0 0 2px #161c1a, 1px 0 #2a3530, -1px 0 #2a3530; }
+  .black { color: #18221e; text-shadow: 0 0 1px #fff9e8; }
+  .last { box-shadow: inset 0 0 0 100px #eacb4e66; }
+  .checked { box-shadow: inset 0 0 0 100px #e7485166; }
+  .selected { outline: 3px solid #ffdc55; outline-offset: -3px; }
+  .square:focus-visible { outline: 3px solid #ffdc55; outline-offset: -3px; z-index: 2; }
+  .target::after { content: ""; width: 24%; aspect-ratio: 1; background: #14241966; border-radius: 50%; position: absolute; }
+  .capture::after { width: 86%; background: transparent; border: 4px solid #14241966; }
+  .coord { position: absolute; font: 700 11px/1 system-ui, sans-serif; }
+  .rank { top: 4px; left: 4px; }
+  .file { bottom: 4px; right: 4px; }
+  aside { padding: 16px; }
+  #status { min-height: 2.8em; margin: 4px 0 14px; line-height: 1.4; }
+  #playing-as { margin: 0; color: #adc3b7; font-size: 13px; }
+  .controls { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .action { background: #324139; border: 1px solid #60756a; border-radius: 6px; color: inherit; padding: 8px; font: inherit; }
+  .action { cursor: pointer; }
+  .action:disabled { opacity: .5; cursor: default; }
+  .move-scroll { max-height: 36vh; overflow: auto; }
+  .move-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
+  .move-table thead { position: sticky; top: 0; background: #242d28; color: #adc3b7; font-size: 12px; }
+  .move-table :is(th, td) { padding: 6px 4px; }
+  .move-table tr > :first-child { width: 30px; color: #adc3b7; }
+  #moves { font: 14px/1.5 ui-monospace, monospace; }
+  #moves tr:nth-child(odd) { background: #2c3830; }
+  #moves .current { color: #dcf0c7; background: #405838; font-weight: 700; }
+  #no-moves { color: #adc3b7; font-size: 13px; margin: 10px 0 0; }
+  dialog { background: #232d28; color: inherit; border: 1px solid #60756a; border-radius: 10px; }
+  dialog::backdrop { background: #0008; }
+  @media (max-width: 650px) { .layout { grid-template-columns: 1fr; gap: 16px; } #board { width: 100%; } }
+</style>
+<main>
+  <h1>Đấu với ChessNet</h1>
+  <p id="model"></p>
+  <form class="setup" id="setup">
+    <fieldset>
+      <legend>Chọn phe</legend>
+      <div class="sides">
+        <label class="side">
+          <input type="radio" name="color" value="white" required>
+          <span><strong class="white" aria-hidden="true">♚</strong>Trắng</span>
+        </label>
+        <label class="side">
+          <input type="radio" name="color" value="black" required>
+          <span><strong class="black" aria-hidden="true">♚</strong>Đen</span>
+        </label>
+      </div>
+    </fieldset>
+    <p id="setup-error" role="alert" hidden></p>
+    <button class="action" id="play" type="submit" disabled>Chơi</button>
+  </form>
+  <div class="layout" id="game" hidden>
+    <div id="board" aria-label="Bàn cờ"></div>
+    <aside>
+      <p id="playing-as"></p>
+      <p id="status" role="status"></p>
+      <div class="controls">
+        <button class="action" id="reset" type="button">Ván mới</button>
+      </div>
+      <h2 id="moves-title">Nước đi</h2>
+      <div class="move-scroll">
+        <table class="move-table" aria-labelledby="moves-title">
+          <thead><tr><th scope="col">#</th><th scope="col">Trắng</th><th scope="col">Đen</th></tr></thead>
+          <tbody id="moves"></tbody>
+        </table>
+        <p id="no-moves">Chưa có nước đi.</p>
+      </div>
+    </aside>
+  </div>
+</main>
+<dialog id="promotion">
+  <form method="dialog">
+    <h2>Phong cấp</h2>
+    <button class="action" value="q">Hậu</button>
+    <button class="action" value="r">Xe</button>
+    <button class="action" value="b">Tượng</button>
+    <button class="action" value="n">Mã</button>
+    <button class="action" value="">Hủy</button>
+  </form>
+</dialog>
+<script src="/app.js" defer></script>
+</html>

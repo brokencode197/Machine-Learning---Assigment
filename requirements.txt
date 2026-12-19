@@ -4,6 +4,9 @@ numpy>=1.26.0
 tqdm>=4.66.0
 pyyaml>=6.0.1
 
+# Local chess UI
+Flask>=3.0,<4
+
 # Evaluation, interpretability & visualization
 matplotlib>=3.8.0
 pandas>=2.2.0

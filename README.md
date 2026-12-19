@@ -1,76 +1,81 @@
-# ChessNet MobileNet experiment
+# ChessNet
 
-M1: 112 planes (`lc0`) + standard 3x3; M2: 51 planes (`v2`) + standard 3x3;
-M3: 112 planes (`lc0`) + KRB 5x5; M4: 51 planes (`v2`) + KRB 5x5.
-All use six blocks, 96 channels, expansion 6, SE and WDLP.
-FX (`v2`) omits `is960`. The legacy `fx52` and `v1` encoders remain for compatibility only.
-Lc0 (`lc0`) follows the official `INPUT_CLASSICAL_112_PLANE` layout (`lc0/src/neural/encoder.cc`): 8 history timesteps × (6 P1 + 6 P2 + 1 repetition) + castling `[P1-Q, P1-K, P2-Q, P2-K]` + `black_to_move` + `rule50/100` + `unused(0)` + `all_ones(1)`.
-KRB uses nine trainable weights scattered into a dense 5x5 kernel; no custom CUDA.
-Policy head: 3x3 conv, BN, ReLU, 1x1 conv to 73 channels; square-major flatten to 4672 (`square_index * 73 + move_plane`), verified compatible with `policy_map.py`.
-WDLP: loss/draw/win logits (`0=Loss, 1=Draw, 2=Win`) and nonnegative normalized plies (`min(plies_left / 100, 2.0)`).
-The supervised trainer uses 0.988 × legal-masked policy CE + 0.010 × WDL CE + 0.002 × plies MSE.
-AdamW, plateau scheduler, gradient clipping, optional CUDA AMP, best/latest checkpoints, resume, early stopping.
+ChessNet trains four MobileNet-style chess models on positions extracted from PGN games. The experiment compares two board representations and two depthwise kernels using the same dataset, legal-move policy targets, and win/draw/loss and remaining-plies targets. A local Flask board lets you play against a trained checkpoint on CPU.
 
----
+| Model config | Board representation | Depthwise kernel |
+| --- | --- | --- |
+| [M1](config/m1.yaml) | Lc0-style history, 112 planes | Standard 3×3 |
+| [M2](config/m2.yaml) | FX v2, 51 planes | Standard 3×3 |
+| [M3](config/m3.yaml) | Lc0-style history, 112 planes | Knight–rook–bishop (KRB) 5×5 |
+| [M4](config/m4.yaml) | FX v2, 51 planes | Knight–rook–bishop (KRB) 5×5 |
 
-## Data Pipeline (aligned with `README_DATA.md`)
+All four configurations use six blocks, 96 trunk channels, expansion factor 6, squeeze-and-excitation, and WDLP heads. FX v2 drops the Chess960 indicator for standard chess. The policy head emits 4,672 logits and uses a legal-move mask during training and evaluation. The default supervised loss is `0.988 × masked policy cross-entropy + 0.010 × WDL cross-entropy + 0.002 × plies MSE`. The plies target is capped at 200 half-moves and divided by 100.
 
-- **Filtering:** Standard classical games only (`--min-elo 2200`, `--min-plies 10`, rejects rapid/blitz/bullet/fast events & `TimeControl < 1500s`, Chess960/variants, custom `FEN`, invalid results and PGN parse errors).
-- **Sampling & Deduplication:** Seeded **Reservoir Sampling** balanced across all ECO PGN files (`--sampling reservoir`) + canonical UCI move-sequence **game deduplication** before strict game-level `train / val / test` splitting.
-- **Unified NPY Shards (`np.load(..., mmap_mode="r")`):** Single preprocessed directory serves all 4 models (`m1–m4`) with identical sample IDs, splits, labels, and CSR legal move masks:
-  ```text
-  datasets/processed/<name>/
-  ├── metadata.json
-  ├── train/  (shard_XXXX_records.npy [806B], shard_XXXX_legal_indices.npy [uint16], shard_XXXX_legal_offsets.npy [uint32])
-  ├── val/
-  └── test/
-  ```
-- **Dataset Output Contract (`ChessDataset`):**
-  - `planes`: `float16` `(112, 8, 8)` (`lc0`) or `(51, 8, 8)` (`v2`) *(pass `dtype=torch.float32` if full precision is desired)*
-  - `policy`: `int64` scalar in `[0, 4671]`
-  - `wdl`: `int64` scalar in `{0=Loss, 1=Draw, 2=Win}`
-  - `value`: `float16` scalar in `{-1.0, 0.0, +1.0}`
-  - `plies_left`: `float16` scalar (`min(raw / 100.0, 2.0)`)
-  - `legal_mask`: `bool` `(4672,)` (`True` = legal move; `policy` always legal)
+## Install
 
-### Quickstart Commands
+Use Python 3.10 or newer. From the repo root, install the training and web UI dependencies.
 
 ```bash
-pip install -r requirements.txt
-pip install --no-deps --no-build-isolation -e .
-
-# 1. Smoke dataset (500 classical games, reservoir sampled across all 15 KingBase ECO files)
-python scripts/preprocess.py --pgn-dir datasets/raw/kingbase --out-dir datasets/processed/smoke_500 --max-games 500 --min-elo 2200 --seed 42 --shard-size 8192
-
-# 2. Full experiment dataset (30,000 classical games ≈ 2.46M positions, ~2.04 GB, ~15 min)
-python scripts/preprocess.py --pgn-dir datasets/raw/kingbase --out-dir datasets/processed/experiment_30k --max-games 30000 --min-elo 2200 --seed 42 --shard-size 65536
-
-# 3. Smoke training & full runs
-python scripts/train.py --model m1 --data-dir datasets/processed/smoke_500 --epochs 1 --batch-size 4 --max-batches 2 --checkpoint checkpoints/smoke.pt
-for model in m1 m2 m3 m4; do
-  python scripts/train.py --config "config/${model}.yaml" --data-dir datasets/processed/experiment_30k
-done
+python -m pip install -r requirements.txt
 ```
 
-For a GPU pilot on the processed experiment dataset, run
-`python scripts/train.py --config config/m3.yaml --device cuda --amp --epochs 1 --max-batches 8 --checkpoint checkpoints/pilot/m3.pt`.
-After each epoch, the trainer exports `.metrics.json`, `.metrics.csv`, and `.loss.png` next to the checkpoint.
-The two metrics files include train and validation losses, positions per second, and peak allocated GPU memory (MiB) when using CUDA. The plot shows total train and validation loss by epoch. Resume restores the epoch history from the checkpoint.
-Fresh preprocessing runs use a new output directory. Resume checks the dataset metadata and policy objective recorded in the checkpoint.
+## Prepare a dataset
 
-Add `--amp` on CUDA if desired. Add `--evaluate-test` only for final evaluation after tuning.
-Resume with `--resume checkpoints/m1_seed42.pt --epochs 20` and otherwise identical settings.
-Use identical data, seeds and training budget across models; set `--patience 0` to disable early stopping.
+Put the KingBase PGN files in `datasets/raw/kingbase/`. The pipeline filters games, samples across ECO files, and deduplicates by move sequence before assigning each game to a single train, validation, or test split. All four models read the same memory-mapped NPY shards.
 
-### Optional game-ordered storage
+```bash
+python scripts/preprocess.py \
+  --pgn-dir datasets/raw/kingbase \
+  --out-dir datasets/processed/smoke_500 \
+  --max-games 500 \
+  --seed 42
+```
 
-Add `--game-order` during preprocessing to store each position once (`135 B` record + `~65 B` CSR legal mask ≈ **`~200 B/position`** → only **~470 MB** for 30,000 games, or **~16.5 GB** for all 1.08M classical KingBase games) and reconstruct Lc0 history on read. Each shard holds whole games. Training still shuffles sample indices. This mode supports `--sample-rate 1 --skip-opening-plies 0`; the reader detects the format from metadata. Point the usual train command at the new directory with `--data-dir`. Old datasets remain readable.
+If that dataset already exists, use it directly or choose a fresh output directory. For the 30,000-game experiment, use `--max-games 30000` and a directory such as `datasets/processed/experiment_30k`. See the [preprocessing guide](src/chessnet/data/README.md) for filtering, opening skips, and sampling options.
 
-### Measured Benchmarks (`datasets/processed/smoke_500`, Windows laptop CPU)
+For smaller datasets on disk, add `--game-order` to store each board once and reconstruct Lc0 history on read. Add `--compact-board` to pack each board into 4 bits per square and enable game-ordered storage. Both modes require `--sample-rate 1 --skip-opening-plies 0`.
 
-- **KingBase Lite 2019 full scan (15 ECO files):** `1,150,770` games scanned → `72,955` non-classical (rapid/blitz/bullet) skipped → `1,077,685` eligible classical games (`56s` total for 500-game reservoir run).
-- **Storage footprint:** `41,066` positions in `34.1 MB` (**~871 B/position** including Lc0 112 history + FX 51 + CSR legal move masks; ~2.04 GB projected for 30,000 games).
-- **DataLoader throughput (`batch_size=256`, `num_workers=0`, `float16` + `legal_mask`):**
-  - `lc0` `(112, 8, 8)`: **6,435 pos/s**
-  - `v2` `(51, 8, 8)`: **4,712 pos/s**
-- **Tests:** `pytest -v` → **31 passed** (covers Lc0 112, FX 51, policy flatten parity, legal mask, classical filter, deduplication, NPY mmap shards, sample ID alignment, and forward/backward on all 4 models `m1–m4`).
+## Train and inspect a run
+
+The YAML selects the architecture. Training parameters and paths are passed on the command line. Run a quick CPU check with two batches per split used by training.
+
+```bash
+python scripts/train.py \
+  --config-model config/m1.yaml \
+  --data-dir datasets/processed/smoke_500 \
+  --dir-output checkpoints/m1_smoke_500 \
+  --device cpu --num-workers 0 \
+  --epochs 1 --batch-size 4 --max-batches 2
+```
+
+For a full run, omit `--max-batches` and set the desired epoch count and batch size. The trainer defaults to 10 epochs and batch size 256. Use a separate output directory for each model and seed. Use `--device cuda --amp` for CUDA mixed precision.
+
+The trainer writes these files in `--dir-output` after each validation:
+
+| File | Contents |
+| --- | --- |
+| `latest.pt` | Most recent validation checkpoint with training state |
+| `best.pt` | Checkpoint with the lowest validation loss |
+| `model_config.yaml` | Architecture used for the run |
+| `metrics.json`, `metrics.csv` | Train and validation metrics, including policy top-1 and top-5 |
+| `loss.png` | Train and validation loss plot |
+| `train_loss.json`, `train_loss.csv` | More frequent training loss measurements when `--loss-per-epoch` is set |
+
+By default, validation runs at the end of each epoch. Use `--validate-per-epoch` for more frequent validation and checkpoint saves. To continue a run, keep the same configuration and data paths, use `--resume <dir-output>/latest.pt`, and set `--epochs` to the target total. The current resume logic starts at the next epoch, so a checkpoint saved mid-epoch resumes after that epoch. Use `--evaluate-test` for a final evaluation with `best.pt`. See the [training CLI guide](scripts/README.md) for all options.
+
+## Play against a checkpoint
+
+Start the Flask server on CPU from the repo root. Point `--checkpoint` to the checkpoint you want to play against.
+
+```bash
+python scripts/play.py --checkpoint checkpoints/m1_smoke_500/best.pt
+```
+
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Choose **Trắng** (White) or **Đen** (Black), then press **Chơi** (Play). Drag a piece to a highlighted square or click a piece and its destination. The move panel records both sides in algebraic notation. The board prompts for a promotion piece when needed. ChessNet replies with its highest-scoring legal move from the policy head.
+
+The UI also accepts an existing supervised checkpoint such as `checkpoints/smoke.best.pt`. If Flask is already installed in `.venv-preprocess`, use `.venv-preprocess/bin/python` to launch it. Use `--port 8766` if the default port is in use, then open the matching localhost URL.
+
+## References
+
+- [Representation Matters for Mastering Chess](2304.14918v2.pdf) for FX inputs and WDLP.
+- [Optimized Kernels in MobileNet Architectures for Computer Chess](Mobilenet_BRK_Chess_ICGA.pdf) for the KRB kernel.
