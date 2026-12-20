@@ -92,7 +92,8 @@ python scripts/train.py \
 | `--max-batches` | `int > 0` | `None` | Giới hạn số batch mỗi epoch (hữu ích khi test/smoke run). |
 | `--seed` | `int` | `42` | Random seed cho PyTorch và `DataLoader`. |
 | `--device` | `auto \| cpu \| cuda` | `auto` | Thiết bị thực thi. |
-| `--amp` | `flag` | `False` | Bật Automatic Mixed Precision (`autocast` + `GradScaler`) trên CUDA. |
+| `--amp` | `flag` | `False` | Bật Automatic Mixed Precision trên CUDA (mặc định `float16` + `GradScaler`). |
+| `--bf16` | `flag` | `False` | Dùng `bfloat16` (không cần `GradScaler`) khi bật `--amp`; không truyền cờ này thì mặc định `float16`. |
 | `--compile` | `flag` | `False` | Bật `torch.compile(model)` (`mode="default"`) để tăng tốc. Trọng số lưu checkpoint vẫn là `raw_model` sạch (không dính `_orig_mod.`). |
 | `--evaluate-test` | `flag` | `False` | Tự động đánh giá tập `test` bằng `best.pt` sau khi train xong và lưu `test.json`. |
 | `--resume` | `Path` | `None` | Tiếp tục run cũ (bắt buộc khớp đúng `model_config` và `training_config`; nạp lại cả optimizer/scheduler/scaler/RNG/history). |
