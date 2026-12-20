@@ -212,11 +212,15 @@ def _orient_bb(bb: int, turn: chess.Color) -> int:
     return bb if turn == chess.WHITE else chess.flip_vertical(bb)
 
 
+def _popcount(x: int) -> int:
+    return x.bit_count() if hasattr(x, "bit_count") else bin(x).count("1")
+
+
 def has_opposite_color_bishops(board: chess.Board) -> bool:
     """True iff each side has exactly one bishop and they are on opposite colors."""
     w_bishops = int(board.pieces_mask(chess.BISHOP, chess.WHITE))
     b_bishops = int(board.pieces_mask(chess.BISHOP, chess.BLACK))
-    if w_bishops.bit_count() != 1 or b_bishops.bit_count() != 1:
+    if _popcount(w_bishops) != 1 or _popcount(b_bishops) != 1:
         return False
     w_light = bool(w_bishops & chess.BB_LIGHT_SQUARES)
     b_light = bool(b_bishops & chess.BB_LIGHT_SQUARES)
@@ -324,8 +328,8 @@ def extract_raw_features(
     p1_counts = np.zeros(5, dtype=np.int8)
     p2_counts = np.zeros(5, dtype=np.int8)
     for i in range(5):
-        p1_counts[i] = int(history_bb[0, i]).bit_count()
-        p2_counts[i] = int(history_bb[0, 6 + i]).bit_count()
+        p1_counts[i] = _popcount(int(history_bb[0, i]))
+        p2_counts[i] = _popcount(int(history_bb[0, 6 + i]))
 
     # En-passant square (only if legal en-passant capture is actually possible)
     ep_sq = EMPTY_SQUARE
