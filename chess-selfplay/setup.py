@@ -10,7 +10,7 @@ from setuptools.command.build_ext import build_ext
 
 def _find_conda_compiler() -> tuple[str | None, str | None]:
     """Return (gcc, gxx) paths from active Python prefix if system g++ is unavailable."""
-    if os.environ.get("CXX") or shutil.which("g++") is not None:
+    if sys.platform == "win32" or os.environ.get("CXX") or shutil.which("g++") is not None:
         return None, None
     candidates = [
         Path(sys.prefix),
@@ -50,7 +50,18 @@ class BuildExt(build_ext):
         ct = self.compiler.compiler_type
         opts = []
         link_opts = []
-        if ct == "unix":
+        if ct == "msvc":
+            opts = [
+                "/O2",
+                "/std:c++17",
+                "/openmp",
+                "/DNDEBUG",
+                "/EHsc",
+                "/permissive-",
+                "/bigobj",
+            ]
+            link_opts = []
+        elif ct in ("unix", "mingw32"):
             opts = [
                 "-O3",
                 "-std=c++17",

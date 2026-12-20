@@ -97,7 +97,7 @@ def test_metadata_getters():
 @pytest.mark.parametrize("fen", DIVERSE_FENS)
 def test_board_encoding_parity_50_fens(fen: str):
     board = chess.Board(fen)
-    expected = py_planes.encode_board(board, version="v2")
+    expected = py_planes.encode_board(board, version="v2", dtype=np.float32)
     actual = mcts_cpp.encode_fen(fen)
     assert actual.shape == expected.shape == (51, 8, 8)
     assert actual.dtype == np.float32
@@ -143,7 +143,7 @@ def test_history_and_repetition_parity():
     for uci in uci_sequence:
         board.push_uci(uci)
         played.append(uci)
-        expected = py_planes.encode_board(board, version="v2")
+        expected = py_planes.encode_board(board, version="v2", dtype=np.float32)
         actual = mcts_cpp.encode_fen_with_history(chess.STARTING_FEN, played)
         np.testing.assert_allclose(actual, expected, rtol=1e-6, atol=1e-6)
 
@@ -169,7 +169,7 @@ def test_one_visit_mcts_sanity():
     bsz = engine.select_batch(in_buf)
     assert bsz == 2
     # Verify selected input planes match starting position
-    expected_start = py_planes.encode_board(chess.Board(), version="v2")
+    expected_start = py_planes.encode_board(chess.Board(), version="v2", dtype=np.float32)
     np.testing.assert_allclose(in_buf[0], expected_start, rtol=1e-6, atol=1e-6)
 
     engine.expand_and_backup_batch(bsz, pol_buf, val_buf)

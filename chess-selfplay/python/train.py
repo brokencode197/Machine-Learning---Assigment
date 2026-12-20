@@ -92,9 +92,16 @@ def save_training_checkpoint(
 def main() -> None:
     parser = argparse.ArgumentParser(description="KataGo Chess Self-Play & Training")
     parser.add_argument("--config", type=str, default=str(_ROOT_DIR / "python" / "config.yaml"))
-    parser.add_argument("--adapter", type=str, default=None, help="mock | dummy_resnet | custom")
+    parser.add_argument("--adapter", type=str, default=None, help="mock | dummy_resnet | chessnet | custom")
+    parser.add_argument("--model-config", type=str, default=None, help="Optional ChessNet YAML (e.g. ../config/m4.yaml)")
     parser.add_argument("--checkpoint-dir", type=str, default=None)
-    parser.add_argument("--resume", action="store_true", help="Resume from latest checkpoint if present")
+    parser.add_argument("--resume", action="store_true", help="Resume from latest checkpoint in checkpoint-dir if present")
+    parser.add_argument(
+        "--init-from",
+        type=str,
+        default=None,
+        help="Initialize model weights from a pretrained checkpoint (.pt) and start fresh self-play/optimizer/buffer",
+    )
     parser.add_argument("--device", type=str, default="auto", help="auto | cuda | cpu")
     parser.add_argument("--max-iters", type=int, default=None, help="Override training.micro_iterations")
     parser.add_argument("--games-per-iter", type=int, default=None, help="Override training.games_per_iter")
@@ -115,6 +122,8 @@ def main() -> None:
     pcfg = cfg.get("paths", {})
 
     adapter_name = args.adapter or cfg.get("model", {}).get("adapter", "dummy_resnet")
+    if args.model_config is not None:
+        cfg.setdefault("model", {})["model_config_path"] = args.model_config
     ckpt_dir = Path(args.checkpoint_dir or pcfg.get("checkpoint_dir", "checkpoints"))
     max_iters = int(args.max_iters if args.max_iters is not None else tcfg.get("micro_iterations", 1000))
     games_per_iter = int(args.games_per_iter if args.games_per_iter is not None else tcfg.get("games_per_iter", 16))
@@ -126,7 +135,22 @@ def main() -> None:
         f"amp_dtype={amp_dtype} | scaler={use_scaler} | ckpt_dir={ckpt_dir}"
     )
 
+    # Build adapter and load initial weights BEFORE creating optimizer (so rebuilt ChessNet params bind cleanly)
+    resuming = bool(args.resume and (ckpt_dir / "latest_trainer.pt").exists())
+    if not resuming and args.init_from and adapter_name.lower() in ("chessnet", "custom"):
+        init_payload = torch.load(args.init_from, map_location="cpu", weights_only=False)
+        if "model_config" in init_payload and args.model_config is None:
+            cfg.setdefault("model", {})["chessnet_config"] = init_payload["model_config"]
+    elif resuming and adapter_name.lower() in ("chessnet", "custom") and (ckpt_dir / "latest_model.pt").exists():
+        res_payload = torch.load(ckpt_dir / "latest_model.pt", map_location="cpu", weights_only=False)
+        if "model_config" in res_payload and args.model_config is None:
+            cfg.setdefault("model", {})["chessnet_config"] = res_payload["model_config"]
+
     adapter = build_adapter(adapter_name, cfg, device)
+    if not resuming and args.init_from:
+        print(f"[init-from] Loading model weights from {args.init_from}...")
+        adapter.load_checkpoint(args.init_from)
+
     if args.compile and hasattr(adapter, "model") and hasattr(torch, "compile"):
         adapter.model = torch.compile(adapter.model)
     params = list(adapter.parameters())
@@ -156,7 +180,7 @@ def main() -> None:
     )
 
     state = {"iteration": 0, "global_step": 0, "total_games": 0}
-    if args.resume and (ckpt_dir / "latest_trainer.pt").exists():
+    if resuming:
         print(f"[resume] Loading checkpoint from {ckpt_dir}...")
         adapter.load_checkpoint(ckpt_dir / "latest_model.pt")
         trainer_payload = torch.load(ckpt_dir / "latest_trainer.pt", map_location="cpu", weights_only=False)
@@ -180,16 +204,22 @@ def main() -> None:
         t0 = time.perf_counter()
         stats_before = runner.get_stats()
 
-        completed = runner.collect_games(games_per_iter)
+        completed = runner.collect_games(
+            games_per_iter,
+            show_progress=True,
+            progress_desc=f"Iter {it + 1} Self-Play",
+        )
         stats_after = runner.get_stats()
         new_games = stats_after["total_games_finished"] - stats_before["total_games_finished"]
         new_evals = stats_after["total_nn_evals"] - stats_before["total_nn_evals"]
+        new_samples = int(completed["count"])
         state["total_games"] += new_games
         replay_buffer.add_completed_batch(completed, total_games=state["total_games"])
         t_sp = time.perf_counter() - t0
         nps = new_evals / max(1e-6, t_sp)
 
         # Training micro-steps with background pinned-memory batch prefetching
+        t_tr0 = time.perf_counter()
         metrics_accum: dict[str, float] = {}
         steps_run = 0
         if optimizer is not None and len(replay_buffer) >= min_buffer_samples:
@@ -198,7 +228,13 @@ def main() -> None:
             use_pin = device.type == "cuda"
             with ThreadPoolExecutor(max_workers=1) as prefetch_pool:
                 next_fut = prefetch_pool.submit(replay_buffer.sample_batch, eff_bs, use_pin)
-                for step_i in range(updates_per_iter):
+                train_pbar = tqdm(
+                    range(updates_per_iter),
+                    desc=f"Iter {it + 1} Train",
+                    unit="step",
+                    leave=False,
+                )
+                for step_i in train_pbar:
                     batch = next_fut.result()
                     if step_i + 1 < updates_per_iter:
                         next_fut = prefetch_pool.submit(replay_buffer.sample_batch, eff_bs, use_pin)
@@ -227,6 +263,11 @@ def main() -> None:
                         metrics_accum[mk] = metrics_accum.get(mk, 0.0) + mv
                     state["global_step"] += 1
                     steps_run += 1
+                    train_pbar.set_postfix(
+                        loss=f"{metrics.get('total_loss', 0.0):.4f}",
+                        lr=f"{cur_lr:.2e}",
+                    )
+        t_tr = time.perf_counter() - t_tr0
 
         state["iteration"] = it + 1
         avg_metrics = {k: v / max(1, steps_run) for k, v in metrics_accum.items()}
@@ -243,11 +284,30 @@ def main() -> None:
         else:
             postfix["status"] = "warmup"
 
+        saved_flag = ""
         if (state["iteration"] % ckpt_every == 0) or (it + 1 == start_iter + max_iters):
             save_training_checkpoint(ckpt_dir, adapter, optimizer, scaler, replay_buffer, state)
             postfix["ckpt"] = "saved"
+            saved_flag = " | ckpt=saved"
 
         pbar.set_postfix(postfix)
+        if steps_run > 0:
+            tqdm.write(
+                f"[iter {state['iteration']}/{start_iter + max_iters}] "
+                f"games=+{new_games} (total={state['total_games']}) | "
+                f"samples=+{new_samples} (buf={len(replay_buffer)}) | "
+                f"nps={nps:,.0f} | sp={t_sp:.1f}s train={t_tr:.1f}s | "
+                f"loss={avg_metrics.get('total_loss', 0.0):.4f} "
+                f"(pol={avg_metrics.get('policy_loss', 0.0):.4f}, "
+                f"val={avg_metrics.get('value_loss', 0.0):.4f}){saved_flag}"
+            )
+        else:
+            tqdm.write(
+                f"[iter {state['iteration']}/{start_iter + max_iters}] "
+                f"games=+{new_games} (total={state['total_games']}) | "
+                f"samples=+{new_samples} (buf={len(replay_buffer)}/{min_buffer_samples} warmup) | "
+                f"nps={nps:,.0f} | sp={t_sp:.1f}s{saved_flag}"
+            )
 
 
 if __name__ == "__main__":

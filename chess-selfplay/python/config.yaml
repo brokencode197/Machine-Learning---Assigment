@@ -45,7 +45,7 @@ training:
   updates_per_iter: 32         # Gradient updates per micro-iteration
   min_buffer_samples: 256      # Minimum replay samples before starting gradient steps
   batch_size: 256
-  lr: 1.0e-3
+  lr: 1.0e-4
   min_lr: 1.0e-5
   warmup_steps: 200
   total_lr_steps: 20000

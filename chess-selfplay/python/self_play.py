@@ -7,11 +7,13 @@ passes with CPU MCTS selection, expansion, and backup.
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import mcts_cpp
 import numpy as np
 import torch
+from tqdm import tqdm
 
 from .model_adapter import BaseModelAdapter
 
@@ -184,75 +186,149 @@ class PingPongSelfPlayRunner:
             "next_pi_probs": np.concatenate([da["next_pi_probs"], db["next_pi_probs"]], axis=0),
         }
 
-    def run_batches(self, num_ping_pong_steps: int) -> dict[str, int]:
+    def run_batches(
+        self,
+        num_ping_pong_steps: int,
+        show_progress: bool = False,
+        progress_desc: str = "Ping-Pong",
+    ) -> dict[str, int]:
         """Run `num_ping_pong_steps` ping-pong rounds (mainly for NPS benchmarking)."""
         self.adapter.eval_mode()
+        stats_start = self.get_stats()
+        t_start = time.perf_counter()
         bsz_a = self.engine_a.select_batch(self.buf_a.in_np)
         if bsz_a > 0:
             self._launch_infer(bsz_a, self.buf_a, self.event_a)
 
-        for _ in range(num_ping_pong_steps):
-            bsz_b = self.engine_b.select_batch(self.buf_b.in_np)
+        pbar = (
+            tqdm(total=num_ping_pong_steps, desc=progress_desc, unit="step", leave=False)
+            if show_progress
+            else None
+        )
+        try:
+            for step_i in range(1, num_ping_pong_steps + 1):
+                bsz_b = self.engine_b.select_batch(self.buf_b.in_np)
+                if bsz_a > 0:
+                    self._sync_event(self.event_a)
+                if bsz_b > 0:
+                    self._launch_infer(bsz_b, self.buf_b, self.event_b)
+
+                if bsz_a > 0:
+                    self.engine_a.expand_and_backup_batch(bsz_a, self.buf_a.pol_np, self.buf_a.val_np)
+                bsz_a = self.engine_a.select_batch(self.buf_a.in_np)
+
+                if bsz_b > 0:
+                    self._sync_event(self.event_b)
+                if bsz_a > 0:
+                    self._launch_infer(bsz_a, self.buf_a, self.event_a)
+
+                if bsz_b > 0:
+                    self.engine_b.expand_and_backup_batch(bsz_b, self.buf_b.pol_np, self.buf_b.val_np)
+
+                if pbar is not None:
+                    pbar.update(1)
+                    if step_i % 5 == 0 or step_i == num_ping_pong_steps:
+                        cur = self.get_stats()
+                        dt = max(1e-6, time.perf_counter() - t_start)
+                        evals = cur["total_nn_evals"] - stats_start["total_nn_evals"]
+                        moves = cur["total_moves_played"] - stats_start["total_moves_played"]
+                        games = cur["total_games_finished"] - stats_start["total_games_finished"]
+                        pbar.set_postfix(nps=f"{evals / dt:,.0f}", moves=moves, games=games)
+
             if bsz_a > 0:
                 self._sync_event(self.event_a)
-            if bsz_b > 0:
-                self._launch_infer(bsz_b, self.buf_b, self.event_b)
-
-            if bsz_a > 0:
                 self.engine_a.expand_and_backup_batch(bsz_a, self.buf_a.pol_np, self.buf_a.val_np)
-            bsz_a = self.engine_a.select_batch(self.buf_a.in_np)
-
-            if bsz_b > 0:
-                self._sync_event(self.event_b)
-            if bsz_a > 0:
-                self._launch_infer(bsz_a, self.buf_a, self.event_a)
-
-            if bsz_b > 0:
-                self.engine_b.expand_and_backup_batch(bsz_b, self.buf_b.pol_np, self.buf_b.val_np)
-
-        if bsz_a > 0:
-            self._sync_event(self.event_a)
-            self.engine_a.expand_and_backup_batch(bsz_a, self.buf_a.pol_np, self.buf_a.val_np)
+        finally:
+            if pbar is not None:
+                pbar.close()
 
         return self.get_stats()
 
-    def collect_games(self, target_new_games: int, max_steps: int = 200000) -> dict[str, Any]:
+    def collect_games(
+        self,
+        target_new_games: int,
+        max_steps: int = 200000,
+        show_progress: bool = False,
+        progress_desc: str = "Self-Play",
+    ) -> dict[str, Any]:
         """Run ping-pong self-play until at least `target_new_games` finish."""
         self.adapter.eval_mode()
-        start_games = self.get_total_games_finished()
-        goal = start_games + max(1, int(target_new_games))
+        target_new_games = max(1, int(target_new_games))
+        stats_start = self.get_stats()
+        start_games = stats_start["total_games_finished"]
+        goal = start_games + target_new_games
+        t_start = time.perf_counter()
+        last_update_t = t_start
+        reported_games = 0
 
         bsz_a = self.engine_a.select_batch(self.buf_a.in_np)
         if bsz_a > 0:
             self._launch_infer(bsz_a, self.buf_a, self.event_a)
 
+        pbar = (
+            tqdm(total=target_new_games, desc=progress_desc, unit="game", leave=False)
+            if show_progress
+            else None
+        )
         steps = 0
-        while self.get_total_games_finished() < goal and steps < max_steps:
-            steps += 1
-            bsz_b = self.engine_b.select_batch(self.buf_b.in_np)
+        try:
+            while self.get_total_games_finished() < goal and steps < max_steps:
+                steps += 1
+                bsz_b = self.engine_b.select_batch(self.buf_b.in_np)
+                if bsz_a > 0:
+                    self._sync_event(self.event_a)
+                if bsz_b > 0:
+                    self._launch_infer(bsz_b, self.buf_b, self.event_b)
+
+                if bsz_a > 0:
+                    self.engine_a.expand_and_backup_batch(bsz_a, self.buf_a.pol_np, self.buf_a.val_np)
+
+                if self.get_total_games_finished() >= goal:
+                    bsz_a = 0
+                else:
+                    bsz_a = self.engine_a.select_batch(self.buf_a.in_np)
+
+                if bsz_b > 0:
+                    self._sync_event(self.event_b)
+                if bsz_a > 0:
+                    self._launch_infer(bsz_a, self.buf_a, self.event_a)
+
+                if bsz_b > 0:
+                    self.engine_b.expand_and_backup_batch(bsz_b, self.buf_b.pol_np, self.buf_b.val_np)
+
+                if pbar is not None:
+                    now = time.perf_counter()
+                    if steps == 1 or (now - last_update_t) >= 0.25:
+                        cur = self.get_stats()
+                        done_games = min(target_new_games, cur["total_games_finished"] - start_games)
+                        if done_games > reported_games:
+                            pbar.update(done_games - reported_games)
+                            reported_games = done_games
+                        dt = max(1e-6, now - t_start)
+                        evals = cur["total_nn_evals"] - stats_start["total_nn_evals"]
+                        moves = cur["total_moves_played"] - stats_start["total_moves_played"]
+                        w = cur["white_wins"] - stats_start["white_wins"]
+                        d = cur["draws"] - stats_start["draws"]
+                        b = cur["black_wins"] - stats_start["black_wins"]
+                        pbar.set_postfix(
+                            moves=moves,
+                            evals=f"{evals:,}",
+                            nps=f"{evals / dt:,.0f}",
+                            wdl=f"{w}/{d}/{b}",
+                        )
+                        last_update_t = now
+
             if bsz_a > 0:
                 self._sync_event(self.event_a)
-            if bsz_b > 0:
-                self._launch_infer(bsz_b, self.buf_b, self.event_b)
-
-            if bsz_a > 0:
                 self.engine_a.expand_and_backup_batch(bsz_a, self.buf_a.pol_np, self.buf_a.val_np)
 
-            if self.get_total_games_finished() >= goal:
-                bsz_a = 0
-            else:
-                bsz_a = self.engine_a.select_batch(self.buf_a.in_np)
-
-            if bsz_b > 0:
-                self._sync_event(self.event_b)
-            if bsz_a > 0:
-                self._launch_infer(bsz_a, self.buf_a, self.event_a)
-
-            if bsz_b > 0:
-                self.engine_b.expand_and_backup_batch(bsz_b, self.buf_b.pol_np, self.buf_b.val_np)
-
-        if bsz_a > 0:
-            self._sync_event(self.event_a)
-            self.engine_a.expand_and_backup_batch(bsz_a, self.buf_a.pol_np, self.buf_a.val_np)
+            if pbar is not None:
+                cur = self.get_stats()
+                done_games = min(target_new_games, cur["total_games_finished"] - start_games)
+                if done_games > reported_games:
+                    pbar.update(done_games - reported_games)
+        finally:
+            if pbar is not None:
+                pbar.close()
 
         return self.pop_completed_samples()

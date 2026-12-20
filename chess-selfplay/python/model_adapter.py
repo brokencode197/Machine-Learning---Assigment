@@ -9,12 +9,14 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
+import sys
 from typing import Any
 
 import mcts_cpp
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import yaml
 
 
 class BaseModelAdapter(ABC):
@@ -325,6 +327,156 @@ class DummyResNetAdapter(BaseModelAdapter):
         return payload.get("extra", {})
 
 
+# =============================================================================
+# Main-Repo Supervised ChessNet Adapter (e.g. M2 / M4 with version="v2")
+# =============================================================================
+def _import_chessnet():
+    repo_src = Path(__file__).resolve().parent.parent.parent / "src"
+    if repo_src.is_dir() and str(repo_src) not in sys.path:
+        sys.path.insert(0, str(repo_src))
+    from chessnet.models import ChessNet, WDLPOutput, scalar_value  # noqa: PLC0415
+
+    return ChessNet, WDLPOutput, scalar_value
+
+
+def _extract_chessnet_model_config(raw: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "version": str(raw.get("version", "v2")),
+        "head": str(raw.get("head", "wdlp")),
+        "channels": int(raw.get("channels", 96)),
+        "blocks": int(raw.get("blocks", 6)),
+        "backbone": str(raw.get("backbone", "mobilenet")),
+        "kernel": str(raw.get("kernel", "krb")),
+        "expansion": int(raw.get("expansion", 6)),
+    }
+
+
+class ChessNetAdapter(BaseModelAdapter):
+    """Adapter for main-repo `ChessNet` models (compatible with `scripts/train.py` checkpoints)."""
+
+    def __init__(
+        self,
+        device: torch.device | str = "cuda",
+        model_config: dict[str, Any] | None = None,
+        loss_cfg: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(device)
+        ChessNet, WDLPOutput, scalar_value = _import_chessnet()
+        self._ChessNet = ChessNet
+        self._WDLPOutput = WDLPOutput
+        self._scalar_value = scalar_value
+
+        self.model_config = _extract_chessnet_model_config(model_config or {})
+        self.model = self._build_model(self.model_config)
+
+        cfg = loss_cfg or {}
+        self.policy_weight = float(cfg.get("policy_weight", 1.0))
+        self.value_weight = float(cfg.get("value_weight", 1.5))
+        self.soft_policy_weight = float(cfg.get("soft_policy_weight", 0.25))
+        self.soft_policy_temp = float(cfg.get("soft_policy_temp", 4.0))
+
+    def _build_model(self, model_config: dict[str, Any]) -> nn.Module:
+        model = self._ChessNet(**model_config).to(self.device)
+        if model.input_channels != self.num_planes:
+            raise ValueError(
+                f"ChessNet version={model_config['version']!r} expects {model.input_channels} planes, "
+                f"but mcts_cpp codec.hpp is compiled for {self.num_planes} planes. "
+                "Use a v2 (51-plane) model such as M2/M4 or update cpp/codec.hpp."
+            )
+        return model
+
+    def parameters(self):
+        return self.model.parameters()
+
+    def train_mode(self) -> None:
+        self.model.train()
+
+    def eval_mode(self) -> None:
+        self.model.eval()
+
+    @torch.inference_mode()
+    def infer(self, batch_gpu: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        self.model.eval()
+        x = batch_gpu.float()
+        policy_logits, value_output = self.model(x)
+        scalar_val = self._scalar_value(value_output).float()
+        return policy_logits.float(), scalar_val
+
+    def compute_loss(
+        self, batch_dict: dict[str, torch.Tensor]
+    ) -> tuple[torch.Tensor, dict[str, float]]:
+        states = batch_dict["states"].to(self.device, non_blocking=True).float()
+        pi_target = batch_dict["pi"].to(self.device, non_blocking=True).float()
+        wdl_target = batch_dict["wdl_target"].to(self.device, non_blocking=True).long()
+        outcome_z = batch_dict["outcome_z"].to(self.device, non_blocking=True).float()
+
+        policy_logits, value_output = self.model(states)
+
+        log_probs = F.log_softmax(policy_logits.float(), dim=-1)
+        policy_loss = -(pi_target * log_probs).sum(dim=-1).mean()
+
+        if isinstance(value_output, self._WDLPOutput):
+            value_loss = F.cross_entropy(value_output.wdl_logits.float(), wdl_target)
+        else:
+            value_loss = F.mse_loss(value_output.float(), outcome_z)
+
+        if self.soft_policy_weight > 0.0:
+            inv_t = 1.0 / max(1.0, self.soft_policy_temp)
+            nonzero_mask = pi_target > 0
+            soft_target = torch.where(
+                nonzero_mask,
+                torch.pow(pi_target.clamp(min=1e-12), inv_t),
+                torch.zeros_like(pi_target),
+            )
+            soft_sum = soft_target.sum(dim=-1, keepdim=True).clamp(min=1e-8)
+            soft_target = soft_target / soft_sum
+            soft_policy_loss = -(soft_target * log_probs).sum(dim=-1).mean()
+        else:
+            soft_policy_loss = torch.zeros((), device=self.device)
+
+        total_loss = (
+            self.policy_weight * policy_loss
+            + self.value_weight * value_loss
+            + self.soft_policy_weight * soft_policy_loss
+        )
+        metrics = {
+            "total_loss": float(total_loss.detach().item()),
+            "policy_loss": float(policy_loss.detach().item()),
+            "value_loss": float(value_loss.detach().item()),
+            "soft_policy_loss": float(soft_policy_loss.detach().item()),
+        }
+        return total_loss, metrics
+
+    def save_checkpoint(self, path: str | Path, extra: dict[str, Any] | None = None) -> None:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        torch.save(
+            {
+                "adapter": "chessnet",
+                "num_planes": self.num_planes,
+                "action_size": self.action_size,
+                "model_config": dict(self.model_config),
+                "model_state_dict": self.model.state_dict(),
+                "extra": extra or {},
+            },
+            path,
+        )
+
+    def load_checkpoint(self, path: str | Path) -> dict[str, Any]:
+        payload = torch.load(path, map_location=self.device, weights_only=False)
+        if "model_config" in payload and isinstance(payload["model_config"], dict):
+            ckpt_cfg = _extract_chessnet_model_config(payload["model_config"])
+            if ckpt_cfg != self.model_config:
+                self.model_config = ckpt_cfg
+                self.model = self._build_model(self.model_config)
+        state_dict = payload.get("model_state_dict") or payload.get("model_state")
+        if state_dict is None:
+            raise KeyError(
+                f"Checkpoint {path} has neither 'model_state_dict' nor 'model_state'."
+            )
+        self.model.load_state_dict(state_dict)
+        return payload.get("extra", {})
+
+
 def build_adapter(name: str, cfg: dict[str, Any], device: torch.device | str) -> BaseModelAdapter:
     """Factory to instantiate a configured model adapter."""
     name_l = name.lower()
@@ -340,8 +492,12 @@ def build_adapter(name: str, cfg: dict[str, Any], device: torch.device | str) ->
             use_global_pool=bool(mcfg.get("se_or_global_pool", True)),
             loss_cfg=lcfg,
         )
-    if name_l == "custom":
-        raise NotImplementedError(
-            "CustomModelAdapter is not yet implemented. Follow ADAPTATION_GUIDE.md to wire your model."
-        )
-    raise ValueError(f"Unknown adapter '{name}'. Expected mock | dummy_resnet | custom.")
+    if name_l in ("chessnet", "custom"):
+        mcfg = dict(cfg.get("model", {}))
+        lcfg = cfg.get("loss", {})
+        model_cfg: dict[str, Any] | None = mcfg.get("chessnet_config")
+        if model_cfg is None and mcfg.get("model_config_path"):
+            with open(mcfg["model_config_path"], "r", encoding="utf-8") as f:
+                model_cfg = yaml.safe_load(f)
+        return ChessNetAdapter(device=device, model_config=model_cfg, loss_cfg=lcfg)
+    raise ValueError(f"Unknown adapter '{name}'. Expected mock | dummy_resnet | chessnet | custom.")

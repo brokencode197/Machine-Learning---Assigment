@@ -32,13 +32,13 @@ def run_one(adapter_name: str, cfg: dict, device: torch.device, num_games: int, 
         torch.cuda.synchronize(device)
 
     # Short warmup
-    runner.run_batches(10)
+    runner.run_batches(10, show_progress=True, progress_desc=f"{adapter_name} warmup")
     if device.type == "cuda":
         torch.cuda.synchronize(device)
 
     stats_before = runner.get_stats()
     t0 = time.perf_counter()
-    stats_after = runner.run_batches(steps)
+    stats_after = runner.run_batches(steps, show_progress=True, progress_desc=f"{adapter_name} bench")
     if device.type == "cuda":
         torch.cuda.synchronize(device)
     elapsed = time.perf_counter() - t0

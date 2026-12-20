@@ -3,4 +3,5 @@ pybind11>=2.11.0
 pyyaml>=6.0
 python-chess>=1.999
 pytest>=7.4.0
+tqdm>=4.65.0
 torch>=2.1.0
