@@ -9,6 +9,7 @@
 /shards/
 
 # Checkpoints & experiment artifacts
+/tools/
 
 
 # Python
