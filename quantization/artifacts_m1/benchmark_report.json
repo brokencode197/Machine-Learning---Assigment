@@ -1,0 +1,113 @@
+{
+  "eval_split": "test",
+  "eval_samples": 1000,
+  "threads": 2,
+  "bench_runs_b1": 200,
+  "models": {
+    "pytorch_fp32": {
+      "size_mb": 12.917,
+      "batch1": {
+        "ms_per_batch": 4.66,
+        "ms_per_pos": 4.66,
+        "pos_per_sec": 214.6
+      },
+      "batch16": {
+        "ms_per_batch": 23.045,
+        "ms_per_pos": 1.44,
+        "pos_per_sec": 694.3
+      },
+      "accuracy": {
+        "policy_top1_acc": 0.478,
+        "policy_top5_acc": 0.859,
+        "policy_top1_agree_fp32": 1.0,
+        "wdl_acc": 0.481,
+        "value_mae_vs_fp32": 0.0,
+        "plies_mae_vs_fp32": 0.0
+      }
+    },
+    "pytorch_baked": {
+      "size_mb": 12.917,
+      "batch1": {
+        "ms_per_batch": 4.579,
+        "ms_per_pos": 4.579,
+        "pos_per_sec": 218.4
+      },
+      "batch16": {
+        "ms_per_batch": 22.193,
+        "ms_per_pos": 1.387,
+        "pos_per_sec": 721.0
+      },
+      "accuracy": {
+        "policy_top1_acc": 0.478,
+        "policy_top5_acc": 0.859,
+        "policy_top1_agree_fp32": 1.0,
+        "wdl_acc": 0.481,
+        "value_mae_vs_fp32": 0.0,
+        "plies_mae_vs_fp32": 0.0
+      }
+    },
+    "onnx_fp32": {
+      "size_mb": 4.226,
+      "batch1": {
+        "ms_per_batch": 1.006,
+        "ms_per_pos": 1.006,
+        "pos_per_sec": 994.5
+      },
+      "batch16": {
+        "ms_per_batch": 11.573,
+        "ms_per_pos": 0.723,
+        "pos_per_sec": 1382.5
+      },
+      "accuracy": {
+        "policy_top1_acc": 0.478,
+        "policy_top5_acc": 0.859,
+        "policy_top1_agree_fp32": 1.0,
+        "wdl_acc": 0.481,
+        "value_mae_vs_fp32": 1.7509050564967765e-07,
+        "plies_mae_vs_fp32": 4.174560217506951e-06
+      }
+    },
+    "onnx_int8_full": {
+      "size_mb": 1.292,
+      "batch1": {
+        "ms_per_batch": 0.568,
+        "ms_per_pos": 0.568,
+        "pos_per_sec": 1760.7
+      },
+      "batch16": {
+        "ms_per_batch": 5.571,
+        "ms_per_pos": 0.348,
+        "pos_per_sec": 2871.8
+      },
+      "accuracy": {
+        "policy_top1_acc": 0.452,
+        "policy_top5_acc": 0.848,
+        "policy_top1_agree_fp32": 0.854,
+        "wdl_acc": 0.476,
+        "value_mae_vs_fp32": 0.03435099124908447,
+        "plies_mae_vs_fp32": 0.6079184412956238
+      }
+    },
+    "onnx_int8_hybrid": {
+      "size_mb": 1.995,
+      "batch1": {
+        "ms_per_batch": 0.717,
+        "ms_per_pos": 0.717,
+        "pos_per_sec": 1395.5
+      },
+      "batch16": {
+        "ms_per_batch": 7.711,
+        "ms_per_pos": 0.482,
+        "pos_per_sec": 2074.9
+      },
+      "accuracy": {
+        "policy_top1_acc": 0.474,
+        "policy_top5_acc": 0.859,
+        "policy_top1_agree_fp32": 0.928,
+        "wdl_acc": 0.481,
+        "value_mae_vs_fp32": 0.03628964349627495,
+        "plies_mae_vs_fp32": 0.5792744159698486
+      }
+    }
+  }
+}

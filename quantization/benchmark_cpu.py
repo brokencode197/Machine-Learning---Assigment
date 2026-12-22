@@ -21,7 +21,7 @@ for p in (ROOT, SRC):
 
 from chessnet.data.dataset import ChessNumpyDataset
 from chessnet.models import ChessNet, WDLPOutput
-from quantization.quantize_m4 import bake_chess_depthwise
+from quantization.quantize import bake_chess_depthwise
 
 
 def _softmax_np(x: np.ndarray) -> np.ndarray:
@@ -151,6 +151,7 @@ def run_benchmark(
     eval_samples: int = 1000,
     bench_runs: int = 200,
     threads: int = 2,
+    prefix: str = "model",
 ) -> dict[str, Any]:
     payload = torch.load(checkpoint, map_location="cpu", weights_only=False)
     model_cfg = dict(payload["model_config"])
@@ -158,9 +159,9 @@ def run_benchmark(
     pt_model.load_state_dict(payload["model_state_dict"])
     pt_baked = bake_chess_depthwise(pt_model)
 
-    fp32_path = artifacts_dir / "m4_fp32.onnx"
-    int8_full_path = artifacts_dir / "m4_int8_full.onnx"
-    int8_hybrid_path = artifacts_dir / "m4_int8_hybrid.onnx"
+    fp32_path = artifacts_dir / f"{prefix}_fp32.onnx"
+    int8_full_path = artifacts_dir / f"{prefix}_int8_full.onnx"
+    int8_hybrid_path = artifacts_dir / f"{prefix}_int8_hybrid.onnx"
 
     ds = ChessNumpyDataset(
         data_dir=data_dir,
@@ -257,6 +258,7 @@ def main() -> None:
     parser.add_argument("--eval-samples", type=int, default=1000)
     parser.add_argument("--bench-runs", type=int, default=200)
     parser.add_argument("--threads", type=int, default=2, help="CPU threads (2 matches HF Spaces cpu-basic)")
+    parser.add_argument("--prefix", type=str, default="model", help="ONNX filename prefix (default: model)")
     args = parser.parse_args()
 
     run_benchmark(
@@ -267,6 +269,7 @@ def main() -> None:
         eval_samples=args.eval_samples,
         bench_runs=args.bench_runs,
         threads=args.threads,
+        prefix=args.prefix,
     )
 
 

@@ -1,4 +1,4 @@
-"""Verification tests for ChessNet M4 ONNX export and INT8 quantization."""
+"""Verification tests for ChessNet ONNX export and INT8 quantization."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ if str(ROOT / "src") not in sys.path:
 
 from chessnet.data.dataset import ChessNumpyDataset
 from chessnet.models import ChessNet, WDLPOutput
-from quantization.quantize_m4 import bake_chess_depthwise
+from quantization.quantize import bake_chess_depthwise
 
 ARTIFACTS_DIR = ROOT / "quantization" / "artifacts"
 CHECKPOINT = ROOT / "checkpoints" / "m4_kingbase200k" / "best.pt"
@@ -62,8 +62,8 @@ def test_bake_chess_depthwise_exact_parity(eval_batch):
 
 def test_onnx_fp32_exact_parity(eval_batch):
     _, x, _, (ref_pol, ref_wdl, ref_ply) = eval_batch
-    fp32_path = ARTIFACTS_DIR / "m4_fp32.onnx"
-    assert fp32_path.is_file(), f"Missing {fp32_path}. Run quantization/quantize_m4.py first."
+    fp32_path = ARTIFACTS_DIR / "model_fp32.onnx"
+    assert fp32_path.is_file(), f"Missing {fp32_path}. Run quantization/quantize.py first."
 
     sess = ort.InferenceSession(str(fp32_path), providers=["CPUExecutionProvider"])
     pol, wdl, ply = sess.run(None, {"planes": x[:32]})
@@ -75,12 +75,12 @@ def test_onnx_fp32_exact_parity(eval_batch):
     np.testing.assert_allclose(ply, ref_ply[:32], rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.parametrize("filename", ["m4_int8_full.onnx", "m4_int8_hybrid.onnx"])
+@pytest.mark.parametrize("filename", ["model_int8_full.onnx", "model_int8_hybrid.onnx"])
 def test_int8_models_quality_and_size(eval_batch, filename: str):
     _, x, legal, (ref_pol, ref_wdl, ref_ply) = eval_batch
-    fp32_path = ARTIFACTS_DIR / "m4_fp32.onnx"
+    fp32_path = ARTIFACTS_DIR / "model_fp32.onnx"
     q_path = ARTIFACTS_DIR / filename
-    assert q_path.is_file(), f"Missing {q_path}. Run quantization/quantize_m4.py first."
+    assert q_path.is_file(), f"Missing {q_path}. Run quantization/quantize.py first."
 
     # Quantized model must be substantially smaller than FP32
     assert q_path.stat().st_size < fp32_path.stat().st_size * 0.65

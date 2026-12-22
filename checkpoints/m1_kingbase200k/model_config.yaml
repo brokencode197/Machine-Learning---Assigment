@@ -1,0 +1,8 @@
+name: m1
+version: lc0
+head: wdlp
+backbone: mobilenet
+kernel: standard
+channels: 96
+blocks: 6
+expansion: 6

@@ -1,15 +1,15 @@
-"""Export ChessNet (M4) to ONNX FP32, Full Static INT8, and Hybrid Static INT8.
+"""Export ChessNet checkpoint to ONNX FP32, Full Static INT8, and Hybrid Static INT8.
 
 Workflow:
-1. Load `checkpoints/m4_kingbase200k/best.pt` into `ChessNet`.
-2. Bake `ChessDepthwise` (9-weight scatter -> static 5x5 depthwise `Conv2d`) so
+1. Load any `ChessNet` checkpoint (`.pt`, e.g. M1/M2/M3/M4).
+2. Bake `ChessDepthwise` (9-weight scatter -> static 5x5 depthwise `Conv2d`) if present so
    the exported graph contains only standard ONNX operators.
-3. Export FP32 ONNX (`m4_fp32.onnx`) and run `onnxruntime.quantization.shape_inference.quant_pre_process`
-   to fold BatchNorm / optimize graph (`m4_fp32_prep.onnx`).
-4. Calibrate using real positions uniformly sampled from `dataset/kingbase_200k` (`val` split).
+3. Export FP32 ONNX (`<prefix>_fp32.onnx`) and run `onnxruntime.quantization.shape_inference.quant_pre_process`
+   to fold BatchNorm / optimize graph (`<prefix>_fp32_prep.onnx`).
+4. Calibrate using real positions uniformly sampled from the dataset (`val` split).
 5. Produce two quantized models:
-   - `m4_int8_full.onnx`: Full Static INT8 (QDQ, per-channel weights).
-   - `m4_int8_hybrid.onnx`: Selective Static INT8 keeping sensitive layers
+   - `<prefix>_int8_full.onnx`: Full Static INT8 (QDQ, per-channel weights).
+   - `<prefix>_int8_hybrid.onnx`: Selective Static INT8 keeping sensitive layers
      (Squeeze-and-Excitation blocks + final policy/value/plies heads) in FP32.
 """
 
@@ -163,6 +163,7 @@ def export_and_quantize(
     calib_samples: int = 10000,
     calib_batch_size: int = 256,
     calib_method: str = "minmax",
+    prefix: str = "model",
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.perf_counter()
@@ -190,10 +191,10 @@ def export_and_quantize(
     if max_diff > 1e-5:
         raise RuntimeError(f"ChessDepthwise baking mismatch: max_diff={max_diff}")
 
-    fp32_path = out_dir / "m4_fp32.onnx"
-    prep_path = out_dir / "m4_fp32_prep.onnx"
-    int8_full_path = out_dir / "m4_int8_full.onnx"
-    int8_hybrid_path = out_dir / "m4_int8_hybrid.onnx"
+    fp32_path = out_dir / f"{prefix}_fp32.onnx"
+    prep_path = out_dir / f"{prefix}_fp32_prep.onnx"
+    int8_full_path = out_dir / f"{prefix}_int8_full.onnx"
+    int8_hybrid_path = out_dir / f"{prefix}_int8_hybrid.onnx"
 
     wrapper = ChessNetOnnxWrapper(baked_model).eval()
     is_wdlp = model_config.get("head") == "wdlp"
@@ -320,7 +321,7 @@ def export_and_quantize(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Export and INT8-quantize ChessNet M4.")
+    parser = argparse.ArgumentParser(description="Export and INT8-quantize a ChessNet checkpoint.")
     parser.add_argument(
         "--checkpoint",
         type=Path,
@@ -336,6 +337,7 @@ def main() -> None:
         type=Path,
         default=Path(__file__).resolve().parent / "artifacts",
     )
+    parser.add_argument("--prefix", type=str, default="model", help="Output filename prefix (default: model)")
     parser.add_argument("--calib-split", type=str, default="val", choices=("train", "val", "test"))
     parser.add_argument("--calib-samples", type=int, default=10000)
     parser.add_argument("--calib-batch-size", type=int, default=256)
@@ -350,6 +352,7 @@ def main() -> None:
         calib_samples=args.calib_samples,
         calib_batch_size=args.calib_batch_size,
         calib_method=args.calib_method,
+        prefix=args.prefix,
     )
 
 
