@@ -48,6 +48,16 @@
   aside { padding: 16px; }
   #status { min-height: 2.8em; margin: 4px 0 14px; line-height: 1.4; }
   #playing-as { margin: 0; color: #adc3b7; font-size: 13px; }
+  .eval-box { background: #1d2521; border: 1px solid #35433c; border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; }
+  .eval-title { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: #adc3b7; margin: 0 0 6px; }
+  .wdl-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: #121715; border: 1px solid #3a4740; margin-bottom: 8px; }
+  .wdl-seg { transition: width .25s ease; }
+  .wdl-white { background: #f3f1e6; }
+  .wdl-draw { background: #7f9187; }
+  .wdl-black { background: #222926; }
+  .wdl-nums { display: flex; justify-content: space-between; font: 12px/1.3 ui-monospace, monospace; color: #dce7e0; gap: 4px; }
+  .plies-left { margin: 8px 0 0; padding-top: 7px; border-top: 1px solid #2d3832; font-size: 12.5px; color: #adc3b7; display: flex; justify-content: space-between; }
+  .plies-left strong { color: #f6f3e8; font-family: ui-monospace, monospace; }
   .controls { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
   .action { background: #324139; border: 1px solid #60756a; border-radius: 6px; color: inherit; padding: 8px; font: inherit; }
   .action { cursor: pointer; }
@@ -90,6 +100,23 @@
     <aside>
       <p id="playing-as"></p>
       <p id="status" role="status"></p>
+      <div class="eval-box" id="eval-box" hidden>
+        <p class="eval-title"><span>Đánh giá (WDL)</span><span id="eval-mode">Trắng / Hòa / Đen</span></p>
+        <div class="wdl-bar" id="wdl-bar" aria-label="Tỉ lệ Thắng Hòa Thua">
+          <div class="wdl-seg wdl-white" id="wdl-white-bar" style="width: 33.3%"></div>
+          <div class="wdl-seg wdl-draw" id="wdl-draw-bar" style="width: 33.4%"></div>
+          <div class="wdl-seg wdl-black" id="wdl-black-bar" style="width: 33.3%"></div>
+        </div>
+        <div class="wdl-nums" id="wdl-nums">
+          <span id="wdl-white">T: -</span>
+          <span id="wdl-draw">H: -</span>
+          <span id="wdl-black">Đ: -</span>
+        </div>
+        <p class="plies-left" id="plies-row" hidden>
+          <span>Dự đoán còn</span>
+          <strong id="plies-value">-</strong>
+        </p>
+      </div>
       <div class="controls">
         <button class="action" id="reset" type="button">Ván mới</button>
       </div>

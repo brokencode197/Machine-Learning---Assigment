@@ -1,0 +1,87 @@
+{
+  "checkpoint": "E:\\Machine-Learning---Assigment\\checkpoints\\m4_kingbase200k\\best.pt",
+  "model_config": {
+    "version": "v2",
+    "head": "wdlp",
+    "backbone": "mobilenet",
+    "kernel": "krb",
+    "channels": 96,
+    "blocks": 6,
+    "expansion": 6
+  },
+  "data_dir": "E:\\Machine-Learning---Assigment\\dataset\\kingbase_200k",
+  "calib_split": "val",
+  "calib_samples": 20000,
+  "calib_batch_size": 256,
+  "calib_method": "minmax",
+  "hybrid_excluded_nodes_count": 46,
+  "hybrid_excluded_nodes": [
+    "/model/trunk/trunk.0/se/se.0/GlobalAveragePool",
+    "/model/trunk/trunk.0/se/se.1/Conv",
+    "/model/trunk/trunk.0/se/se.2/Relu",
+    "/model/trunk/trunk.0/se/se.3/Conv",
+    "/model/trunk/trunk.0/se/se.4/Sigmoid",
+    "/model/trunk/trunk.1/se/se.0/GlobalAveragePool",
+    "/model/trunk/trunk.1/se/se.1/Conv",
+    "/model/trunk/trunk.1/se/se.2/Relu",
+    "/model/trunk/trunk.1/se/se.3/Conv",
+    "/model/trunk/trunk.1/se/se.4/Sigmoid",
+    "/model/trunk/trunk.2/se/se.0/GlobalAveragePool",
+    "/model/trunk/trunk.2/se/se.1/Conv",
+    "/model/trunk/trunk.2/se/se.2/Relu",
+    "/model/trunk/trunk.2/se/se.3/Conv",
+    "/model/trunk/trunk.2/se/se.4/Sigmoid",
+    "/model/trunk/trunk.3/se/se.0/GlobalAveragePool",
+    "/model/trunk/trunk.3/se/se.1/Conv",
+    "/model/trunk/trunk.3/se/se.2/Relu",
+    "/model/trunk/trunk.3/se/se.3/Conv",
+    "/model/trunk/trunk.3/se/se.4/Sigmoid",
+    "/model/trunk/trunk.4/se/se.0/GlobalAveragePool",
+    "/model/trunk/trunk.4/se/se.1/Conv",
+    "/model/trunk/trunk.4/se/se.2/Relu",
+    "/model/trunk/trunk.4/se/se.3/Conv",
+    "/model/trunk/trunk.4/se/se.4/Sigmoid",
+    "/model/trunk/trunk.5/se/se.0/GlobalAveragePool",
+    "/model/trunk/trunk.5/se/se.1/Conv",
+    "/model/trunk/trunk.5/se/se.2/Relu",
+    "/model/trunk/trunk.5/se/se.3/Conv",
+    "/model/trunk/trunk.5/se/se.4/Sigmoid",
+    "/model/plies/plies.0/Conv",
+    "/model/plies/plies.2/Relu",
+    "/model/plies/plies.3/Flatten",
+    "/model/plies/plies.4/Gemm",
+    "/model/plies/plies.5/Relu",
+    "/model/plies/plies.6/Gemm",
+    "/model/plies/plies.7/Softplus",
+    "/model/value/value.0/Conv",
+    "/model/value/value.2/Relu",
+    "/model/value/value.3/Flatten",
+    "/model/value/value.4/Gemm",
+    "/model/value/value.5/Relu",
+    "/model/value/value.6/Gemm",
+    "/model/policy/policy.0/Conv",
+    "/model/policy/policy.2/Relu",
+    "/model/policy/policy.3/Conv"
+  ],
+  "files": {
+    "fp32": {
+      "path": "E:\\Machine-Learning---Assigment\\quantization\\artifacts\\m4_fp32.onnx",
+      "size_mb": 4.236
+    },
+    "fp32_prep": {
+      "path": "E:\\Machine-Learning---Assigment\\quantization\\artifacts\\m4_fp32_prep.onnx",
+      "size_mb": 4.244
+    },
+    "int8_full": {
+      "path": "E:\\Machine-Learning---Assigment\\quantization\\artifacts\\m4_int8_full.onnx",
+      "size_mb": 1.294,
+      "quantize_seconds": 46.14
+    },
+    "int8_hybrid": {
+      "path": "E:\\Machine-Learning---Assigment\\quantization\\artifacts\\m4_int8_hybrid.onnx",
+      "size_mb": 1.998,
+      "quantize_seconds": 130.91
+    }
+  },
+  "total_seconds": 180.99
+}

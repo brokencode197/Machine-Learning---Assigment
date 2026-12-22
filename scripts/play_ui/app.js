@@ -9,6 +9,17 @@ const playingAs = document.querySelector("#playing-as");
 const noMoves = document.querySelector("#no-moves");
 const reset = document.querySelector("#reset");
 const promotion = document.querySelector("#promotion");
+const evalBox = document.querySelector("#eval-box");
+const wdlBar = document.querySelector("#wdl-bar");
+const wdlNums = document.querySelector("#wdl-nums");
+const wdlWhiteBar = document.querySelector("#wdl-white-bar");
+const wdlDrawBar = document.querySelector("#wdl-draw-bar");
+const wdlBlackBar = document.querySelector("#wdl-black-bar");
+const wdlWhiteText = document.querySelector("#wdl-white");
+const wdlDrawText = document.querySelector("#wdl-draw");
+const wdlBlackText = document.querySelector("#wdl-black");
+const pliesRow = document.querySelector("#plies-row");
+const pliesValue = document.querySelector("#plies-value");
 const pieces = {k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟"};
 const names = {k: "Vua", q: "Hậu", r: "Xe", b: "Tượng", n: "Mã", p: "Tốt"};
 const endings = {
@@ -96,6 +107,30 @@ function render() {
   status.textContent = state.result
     ? `${endings[state.ending] ?? "Kết thúc ván"} · ${state.result}`
     : state.check ? "Đến lượt bạn. Vua đang bị chiếu." : "Đến lượt bạn.";
+
+  const ev = state.eval;
+  if (ev && ev.white != null && ev.draw != null && ev.black != null) {
+    const wPct = (ev.white * 100).toFixed(1);
+    const dPct = (ev.draw * 100).toFixed(1);
+    const bPct = (ev.black * 100).toFixed(1);
+    evalBox.hidden = false;
+    wdlBar.hidden = false;
+    wdlNums.hidden = false;
+    wdlWhiteBar.style.width = `${wPct}%`;
+    wdlDrawBar.style.width = `${dPct}%`;
+    wdlBlackBar.style.width = `${bPct}%`;
+    wdlWhiteText.textContent = `T ${wPct}%`;
+    wdlDrawText.textContent = `H ${dPct}%`;
+    wdlBlackText.textContent = `Đ ${bPct}%`;
+    if (ev.plies_left != null && ev.moves_left != null) {
+      pliesRow.hidden = false;
+      pliesValue.textContent = `~${ev.moves_left.toFixed(1)} nước (${Math.round(ev.plies_left)} ply)`;
+    } else {
+      pliesRow.hidden = true;
+    }
+  } else {
+    evalBox.hidden = true;
+  }
 }
 
 async function submit(history, nextPlayer = player) {
