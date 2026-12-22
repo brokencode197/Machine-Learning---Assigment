@@ -11,6 +11,12 @@ import pytest
 import torch
 
 from chessnet.eval.agents import MCTSAgent, PolicyAgent, RandomLegalAgent
+from chessnet.eval.benchmark import (
+    benchmark_inference_detailed,
+    benchmark_pipeline_breakdown,
+    collect_hardware_info,
+    profile_model_footprint,
+)
 from chessnet.eval.elo_stats import (
     PairOutcome,
     bradley_terry_elo,
@@ -192,3 +198,54 @@ def test_latency_benchmark_cpu() -> None:
 def test_score_elo_roundtrip() -> None:
     for d in (-300.0, -50.0, 0.0, 120.0, 400.0):
         assert math.isclose(score_to_elo(elo_to_score(d)), d, abs_tol=1e-6)
+
+
+def test_footprint_macs_standard_vs_krb() -> None:
+    cfg_std = {"version": "v2", "head": "wdlp", "channels": 24, "blocks": 1, "backbone": "mobilenet", "kernel": "standard", "expansion": 3}
+    cfg_krb = {**cfg_std, "kernel": "krb"}
+    m_std = ChessNet(**cfg_std)
+    m_krb = ChessNet(**cfg_krb)
+
+    fp_std = profile_model_footprint(m_std, "std", cfg_std)
+    fp_krb = profile_model_footprint(m_krb, "krb", cfg_krb)
+
+    assert fp_std.total_params == fp_krb.total_params
+    assert fp_std.theoretical_macs == fp_std.executed_macs
+    assert fp_krb.theoretical_macs == fp_std.theoretical_macs
+    assert fp_krb.executed_macs > fp_krb.theoretical_macs
+
+
+def test_detailed_latency_and_pipeline_breakdown_cpu() -> None:
+    hw = collect_hardware_info()
+    assert hw.cpu_logical_cores >= 1
+
+    model = ChessNet(
+        version="v2",
+        head="wdlp",
+        channels=16,
+        blocks=1,
+        backbone="mobilenet",
+        kernel="standard",
+        expansion=2,
+    )
+    recs = benchmark_inference_detailed(
+        model,
+        model_name="tiny",
+        device_str="cpu",
+        precision="fp32",
+        batch_sizes=(1, 4),
+        warmup_iters=1,
+        measure_iters=5,
+    )
+    assert len(recs) == 2
+    for r in recs:
+        assert r.p50_ms <= r.p95_ms <= r.p99_ms
+        assert r.positions_per_sec > 0
+
+    bd = benchmark_pipeline_breakdown(model, device_str="cpu", n_positions=3)
+    assert bd.total_ms > 0
+    assert math.isclose(
+        bd.total_ms,
+        bd.encode_ms + bd.mask_transfer_ms + bd.nn_forward_ms + bd.decode_ms,
+        abs_tol=0.01,
+    )
