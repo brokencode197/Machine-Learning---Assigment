@@ -1,10 +1,29 @@
-"""Hugging Face Spaces chess web demo supporting dynamic .onnx and .pt checkpoints."""
+"""Hugging Face ZeroGPU + Gradio chess web demo supporting dynamic .pt (GPU) and .onnx (CPU) checkpoints."""
 
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("GRADIO_SSR_MODE", "false")
+
+# `spaces` MUST be imported before `torch` on Hugging Face ZeroGPU.
+try:
+    import spaces  # type: ignore[import-not-found]
+    _HAS_SPACES = True
+except ImportError:  # Local Windows/Linux fallback without ZeroGPU
+    _HAS_SPACES = False
+
+    class _SpacesFallback:
+        @staticmethod
+        def GPU(fn=None, **_kwargs):
+            if fn is not None:
+                return fn
+            return lambda f: f
+
+    spaces = _SpacesFallback()  # type: ignore[assignment]
+
 from collections import OrderedDict
 import importlib.util
-import os
 from pathlib import Path
 import threading
 import time
@@ -13,11 +32,14 @@ from typing import Any
 import chess
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
+import gradio as gr
 import numpy as np
+import torch
 import uvicorn
 
 from chessnet.encoding.planes import VersionType, encode_board
 from chessnet.encoding.policy_map import encode_move, legal_move_mask
+from chessnet.models import ChessNet, WDLPOutput, scalar_value
 
 ROOT = Path(__file__).resolve().parent
 UI_DIR = ROOT / "ui"
@@ -26,7 +48,6 @@ NUM_THREADS = int(os.environ.get("CHESS_NUM_THREADS", "2"))
 MAX_CACHED_MODELS = int(os.environ.get("CHESS_MAX_CACHED_MODELS", "4"))
 
 _HAS_ORT = importlib.util.find_spec("onnxruntime") is not None
-_HAS_TORCH = importlib.util.find_spec("torch") is not None
 
 _PLANES_TO_VERSION: dict[int, VersionType] = {
     38: "v1",
@@ -115,59 +136,134 @@ class OnnxPredictor:
         }
 
 
-class TorchPredictor:
-    """PyTorch CPU predictor for ChessNet (.pt)."""
+# Keep loaded PyTorch CPU models in a module-level cache so @spaces.GPU can move them to CUDA on demand.
+_TORCH_MODELS_LOCK = threading.Lock()
+_TORCH_MODELS: OrderedDict[str, tuple[float, ChessNet, dict[str, Any]]] = OrderedDict()
 
-    def __init__(self, pt_path: Path, num_threads: int = 2) -> None:
-        import torch
-        from chessnet.models import ChessNet, NeuralPredictor, WDLPOutput, scalar_value
 
-        torch.set_num_threads(num_threads)
-        payload = torch.load(pt_path, map_location="cpu", weights_only=False)
-        self.model_config: dict[str, Any] = dict(payload["model_config"])
-        model = ChessNet(**self.model_config)
-        model.load_state_dict(payload["model_state_dict"])
-        self._torch = torch
-        self._WDLPOutput = WDLPOutput
-        self._scalar_value = scalar_value
-        self._predictor = NeuralPredictor(model)
+def _load_torch_model_cpu(pt_path: Path, checkpoint_id: str) -> tuple[ChessNet, dict[str, Any]]:
+    mtime = pt_path.stat().st_mtime
+    with _TORCH_MODELS_LOCK:
+        cached = _TORCH_MODELS.get(checkpoint_id)
+        if cached is not None and cached[0] == mtime:
+            _TORCH_MODELS.move_to_end(checkpoint_id)
+            return cached[1], cached[2]
+
+    torch.set_num_threads(NUM_THREADS)
+    payload = torch.load(pt_path, map_location="cpu", weights_only=False)
+    model_cfg = dict(payload["model_config"])
+    model = ChessNet(**model_cfg).eval()
+    model.load_state_dict(payload["model_state_dict"])
+
+    with _TORCH_MODELS_LOCK:
+        _TORCH_MODELS[checkpoint_id] = (mtime, model, model_cfg)
+        _TORCH_MODELS.move_to_end(checkpoint_id)
+        while len(_TORCH_MODELS) > MAX_CACHED_MODELS:
+            _TORCH_MODELS.popitem(last=False)
+    return model, model_cfg
+
+
+def _run_torch_forward_impl(
+    pt_path_str: str,
+    checkpoint_id: str,
+    features_np: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, str]:
+    """Run PyTorch ChessNet forward pass on CUDA if available (otherwise CPU)."""
+    model, _ = _load_torch_model_cpu(Path(pt_path_str), checkpoint_id)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model_dev = model.to(device)
+    x = torch.from_numpy(features_np).unsqueeze(0).to(device=device, dtype=torch.float32)
+
+    with torch.inference_mode():
+        if device.type == "cuda":
+            amp_dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+            with torch.autocast(device_type="cuda", dtype=amp_dtype):
+                policy_logits, value_output = model_dev(x)
+        else:
+            policy_logits, value_output = model_dev(x)
+
+    pol_np = policy_logits[0].detach().float().cpu().numpy()
+    if isinstance(value_output, WDLPOutput):
+        wdl_np = value_output.wdl_logits[0].detach().float().cpu().numpy()
+        ply_np = value_output.plies_left[0].detach().float().cpu().numpy()
+        return pol_np, wdl_np, ply_np, device.type
+    val_np = scalar_value(value_output)[0].detach().float().cpu().numpy()
+    return pol_np, val_np, None, device.type
+
+
+@spaces.GPU(duration=15)
+def run_torch_gpu_forward(
+    pt_path_str: str,
+    checkpoint_id: str,
+    features_np: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, str]:
+    """ZeroGPU entry point for FastAPI `/turn` requests using `.pt` checkpoints."""
+    return _run_torch_forward_impl(pt_path_str, checkpoint_id, features_np)
+
+
+class TorchGpuPredictor:
+    """PyTorch predictor using `@spaces.GPU` for `.pt` checkpoints."""
+
+    def __init__(self, pt_path: Path, checkpoint_id: str) -> None:
+        self.pt_path = pt_path
+        self.checkpoint_id = checkpoint_id
+        model, model_cfg = _load_torch_model_cpu(pt_path, checkpoint_id)
+        self.model_config = model_cfg
         self.version: VersionType = model.version
         self.head: str = model.head
 
-    def predict(self, board: chess.Board) -> tuple[np.ndarray, float]:
-        return self._predictor.predict(board)
+    def _forward(
+        self,
+        board: chess.Board,
+        in_gpu_context: bool = False,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, str]:
+        features = encode_board(board, version=self.version, dtype=np.float32)
+        if in_gpu_context:
+            return _run_torch_forward_impl(str(self.pt_path), self.checkpoint_id, features)
+        return run_torch_gpu_forward(str(self.pt_path), self.checkpoint_id, features)
 
-    def evaluate(self, board: chess.Board) -> dict[str, Any] | None:
+    def predict(self, board: chess.Board, in_gpu_context: bool = False) -> tuple[np.ndarray, float]:
+        logits, wdl_or_val, _, _ = self._forward(board, in_gpu_context=in_gpu_context)
+        legal = legal_move_mask(board)
+        if not bool(legal.any()):
+            raise ValueError("Cannot predict a board with no legal moves")
+        masked = np.where(legal, logits, -np.inf)
+        probabilities = _softmax_1d(masked)
+        if self.head == "wdlp":
+            probs = _softmax_1d(wdl_or_val)
+            val = float(probs[2] - probs[0])
+        else:
+            val = float(wdl_or_val)
+        return probabilities, val
+
+    def evaluate(self, board: chess.Board, in_gpu_context: bool = False) -> dict[str, Any] | None:
         if board.is_game_over(claim_draw=True):
             return None
-        with self._torch.inference_mode():
-            features = encode_board(board, version=self.version, dtype=np.float32)
-            x = self._torch.from_numpy(features).unsqueeze(0)
-            _, value_output = self._predictor.model(x)
-            if isinstance(value_output, self._WDLPOutput):
-                probs = value_output.wdl_logits[0].float().softmax(dim=0).cpu().tolist()
-                if board.turn == chess.WHITE:
-                    white_win, draw, black_win = probs[2], probs[1], probs[0]
-                else:
-                    white_win, draw, black_win = probs[0], probs[1], probs[2]
-                plies_left = max(0.0, float(value_output.plies_left[0].item()) * 100.0)
-                return {
-                    "white": round(white_win, 4),
-                    "draw": round(draw, 4),
-                    "black": round(black_win, 4),
-                    "plies_left": round(plies_left, 1),
-                    "moves_left": round(plies_left / 2.0, 1),
-                }
-            val = float(self._scalar_value(value_output)[0].item())
-            white_val = val if board.turn == chess.WHITE else -val
+        _, wdl_or_val, ply_np, _ = self._forward(board, in_gpu_context=in_gpu_context)
+        if self.head == "wdlp" and ply_np is not None:
+            probs = _softmax_1d(wdl_or_val).tolist()
+            if board.turn == chess.WHITE:
+                white_win, draw, black_win = probs[2], probs[1], probs[0]
+            else:
+                white_win, draw, black_win = probs[0], probs[1], probs[2]
+            plies_left = max(0.0, float(ply_np) * 100.0)
             return {
-                "white": None,
-                "draw": None,
-                "black": None,
-                "value": round(white_val, 4),
-                "plies_left": None,
-                "moves_left": None,
+                "white": round(white_win, 4),
+                "draw": round(draw, 4),
+                "black": round(black_win, 4),
+                "plies_left": round(plies_left, 1),
+                "moves_left": round(plies_left / 2.0, 1),
             }
+        val = float(wdl_or_val)
+        white_val = val if board.turn == chess.WHITE else -val
+        return {
+            "white": None,
+            "draw": None,
+            "black": None,
+            "value": round(white_val, 4),
+            "plies_left": None,
+            "moves_left": None,
+        }
 
 
 class CheckpointManager:
@@ -191,18 +287,17 @@ class CheckpointManager:
             if ext not in (".onnx", ".pt"):
                 continue
             rel = path.relative_to(self.base_dir).as_posix()
-            available = _HAS_ORT if ext == ".onnx" else _HAS_TORCH
+            available = _HAS_ORT if ext == ".onnx" else True
             entries.append(
                 {
                     "id": rel,
                     "name": rel,
                     "ext": ext,
-                    "backend": "onnxruntime" if ext == ".onnx" else "pytorch",
+                    "backend": "onnxruntime-cpu" if ext == ".onnx" else ("pytorch-zerogpu" if _HAS_SPACES else "pytorch"),
                     "size_mb": round(path.stat().st_size / 1e6, 2),
                     "available": available,
                 }
             )
-        # Prefer ONNX models first, then alphabetically
         entries.sort(key=lambda e: (0 if e["ext"] == ".onnx" else 1, e["id"].lower()))
         return entries
 
@@ -245,17 +340,15 @@ class CheckpointManager:
                 "version": predictor.version,
                 "head": predictor.head,
                 "kernel": "onnx",
-                "backend": "onnxruntime",
+                "backend": "onnxruntime-cpu",
                 "size_mb": round(path.stat().st_size / 1e6, 2),
             }
         else:
-            if not _HAS_TORCH:
-                raise RuntimeError("PyTorch chưa được cài đặt để nạp checkpoint .pt.")
-            predictor = TorchPredictor(path, num_threads=self.num_threads)
+            predictor = TorchGpuPredictor(path, checkpoint_id)
             meta = {
                 "id": checkpoint_id,
                 "checkpoint": path.name,
-                "backend": "pytorch",
+                "backend": "pytorch-zerogpu" if _HAS_SPACES else "pytorch",
                 "size_mb": round(path.stat().st_size / 1e6, 2),
                 **predictor.model_config,
             }
@@ -324,6 +417,47 @@ def play_turn(body: dict[str, Any], manager: CheckpointManager) -> dict[str, Any
 
 
 manager = CheckpointManager(CHECKPOINTS_DIR, num_threads=NUM_THREADS, max_cached=MAX_CACHED_MODELS)
+
+# Gradio Blocks interface wired to the real @spaces.GPU PyTorch inference function (mounted at /gradio)
+@spaces.GPU(duration=15)
+def gradio_predict_fen(fen: str, checkpoint_id: str) -> str:
+    """Analyze a FEN position using a `.pt` (ZeroGPU) or `.onnx` checkpoint."""
+    board = chess.Board(fen.strip() or chess.STARTING_FEN)
+    if board.is_game_over(claim_draw=True):
+        return f"Game over: {board.outcome(claim_draw=True).result()}"
+    predictor, meta = manager.get(checkpoint_id or None)
+    t0 = time.perf_counter()
+    if isinstance(predictor, TorchGpuPredictor):
+        probs, _ = predictor.predict(board, in_gpu_context=True)
+        ev = predictor.evaluate(board, in_gpu_context=True)
+    else:
+        probs, _ = predictor.predict(board)
+        ev = predictor.evaluate(board)
+    best_move = max(board.legal_moves, key=lambda m: probs[encode_move(m, board.turn)])
+    ms = (time.perf_counter() - t0) * 1000.0
+    if ev and ev.get("white") is not None:
+        return (
+            f"Model: {meta['id']} ({meta['backend']})\n"
+            f"Best move: {board.san(best_move)} ({best_move.uci()}) | {ms:.1f} ms\n"
+            f"WDL (White/Draw/Black): {ev['white']*100:.1f}% / {ev['draw']*100:.1f}% / {ev['black']*100:.1f}%\n"
+            f"Predicted remaining: ~{ev['moves_left']:.1f} moves ({ev['plies_left']:.0f} plies)"
+        )
+    return f"Model: {meta['id']} | Best move: {board.san(best_move)} ({best_move.uci()}) | {ms:.1f} ms"
+
+
+with gr.Blocks(title="ChessNet ZeroGPU Inspector") as gradio_demo:
+    gr.Markdown("## ChessNet FEN Analyzer (ZeroGPU `.pt` & CPU `.onnx`) — [Quay lại bàn cờ chính](/)")
+    fen_in = gr.Textbox(label="FEN", value=chess.STARTING_FEN)
+    ckpt_in = gr.Dropdown(
+        label="Checkpoint",
+        choices=[c["id"] for c in manager.list_checkpoints()],
+        value=(manager.list_checkpoints()[0]["id"] if manager.list_checkpoints() else None),
+        allow_custom_value=True,
+    )
+    out_box = gr.Textbox(label="Prediction", lines=5)
+    run_btn = gr.Button("Predict")
+    run_btn.click(fn=gradio_predict_fen, inputs=[fen_in, ckpt_in], outputs=out_box)
+
 app = FastAPI(title="ChessNet Play Demo")
 
 
@@ -339,7 +473,7 @@ def app_script():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "checkpoints": len(manager.list_checkpoints())}
+    return {"status": "ok", "zerogpu": _HAS_SPACES, "checkpoints": len(manager.list_checkpoints())}
 
 
 @app.get("/checkpoints")
@@ -365,6 +499,10 @@ async def turn(body: dict[str, Any]):
         return JSONResponse({"error": str(exc)}, status_code=400)
 
 
+app = gr.mount_gradio_app(app, gradio_demo, path="/gradio")
+
+
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "7860"))
+    # ZeroGPU uses port 7861 internally; always bind the Space web app to GRADIO_SERVER_PORT (default 7860).
+    port = int(os.environ.get("GRADIO_SERVER_PORT", "7860"))
     uvicorn.run(app, host="0.0.0.0", port=port)
