@@ -10,7 +10,7 @@
 
 \subsection{Hướng mở rộng}
 \begin{itemize}
-  \item \textbf{Tích hợp huấn luyện self-play (reinforcement learning).} Nhóm có thể khởi tạo từ các checkpoint supervised hiện có và tiếp tục huấn luyện bằng vòng lặp self-play kết hợp MCTS (tương tự AlphaZero/KataGo). Cách làm này giúp mô hình tự sinh dữ liệu chất lượng cao hơn, tự phát hiện và sửa sai các điểm yếu của mình để nâng cao sức chơi vượt khỏi giới hạn dữ liệu mẫu.
+  \item \textbf{Tích hợp huấn luyện self-play.} Nhóm có thể khởi tạo từ các checkpoint supervised hiện có và tiếp tục huấn luyện bằng vòng lặp self-play kết hợp MCTS (tương tự AlphaZero/KataGo). Cách làm này giúp mô hình tự sinh dữ liệu chất lượng cao hơn, tự phát hiện và sửa sai các điểm yếu của mình để nâng cao sức chơi vượt khỏi giới hạn dữ liệu mẫu.
   \item \textbf{Cải tiến policy head theo hướng toàn cục.} Nhóm có thể thử nghiệm thay thế hoặc bổ sung các lớp có tính toàn cục vào policy head, chẳng hạn cơ chế attention (self-attention hoặc các khối Transformer nhẹ) hay global pooling, nhằm nắm bắt tốt hơn các mối quan hệ chiến lược và chiến thuật trên toàn bàn cờ.
 \end{itemize}
 
