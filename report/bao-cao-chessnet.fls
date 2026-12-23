@@ -345,11 +345,15 @@ INPUT /usr/share/texlive/texmf-dist/fonts/tfm/public/cm/cmsy10.tfm
 INPUT /usr/share/texlive/texmf-dist/fonts/tfm/public/cm/cmex10.tfm
 INPUT /usr/share/texlive/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam10.tfm
 INPUT /usr/share/texlive/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm10.tfm
-OUTPUT bao-cao-chessnet.toc
 INPUT /usr/share/texlive/texmf-dist/tex/latex/vntex/t5cmtt.fd
 INPUT /usr/share/texlive/texmf-dist/tex/latex/vntex/t5cmtt.fd
 INPUT /usr/share/texlive/texmf-dist/tex/latex/vntex/t5cmtt.fd
 INPUT /usr/share/texlive/texmf-dist/fonts/tfm/vntex/vnr/vntt12.tfm
+INPUT ./graphics/hcmut.png
+INPUT ./graphics/hcmut.png
+INPUT ./graphics/hcmut.png
+INPUT ./graphics/hcmut.png
+OUTPUT bao-cao-chessnet.toc
 INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
@@ -420,8 +424,6 @@ INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
-INPUT /usr/share/texlive/texmf-dist/fonts/tfm/vntex/vnr/vntt10.tfm
-INPUT /usr/share/texlive/texmf-dist/fonts/tfm/vntex/vnr/vnr6.tfm
 INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
@@ -452,6 +454,7 @@ INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
+INPUT /usr/share/texlive/texmf-dist/fonts/tfm/vntex/vnr/vntt10.tfm
 INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
 INPUT ./graphics/hcmut.png
@@ -551,7 +554,6 @@ INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb
-INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb

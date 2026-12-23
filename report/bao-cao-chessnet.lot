@@ -1,7 +1,6 @@
 \babel@toc {english}{}\relax 
 \contentsline {table}{\numberline {2.1}{\ignorespaces Đặc trưng đầu vào Lc0 trong ChessNet.}}{4}{table.2.1}%
 \contentsline {table}{\numberline {2.2}{\ignorespaces Đặc trưng đầu vào FX v2 trong ChessNet.}}{5}{table.2.2}%
-\contentsline {table}{\numberline {2.3}{\ignorespaces Tám ô mà mỗi nhân đọc quanh tâm \texttt {d4}.}}{7}{table.2.3}%
 \contentsline {table}{\numberline {3.1}{\ignorespaces Quy mô và phân bố nhãn của KingBase 200k. Tỷ lệ WDL tính theo số thế.}}{10}{table.3.1}%
 \contentsline {table}{\numberline {4.1}{\ignorespaces Cấu hình từng mô hình ChessNet theo các tệp YAML.}}{11}{table.4.1}%
 \contentsline {table}{\numberline {4.2}{\ignorespaces Checkpoint được chọn theo validation loss trên KingBase 200k.}}{12}{table.4.2}%
