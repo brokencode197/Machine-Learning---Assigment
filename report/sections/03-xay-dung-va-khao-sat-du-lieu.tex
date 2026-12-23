@@ -1,0 +1,35 @@
+% !TeX root = ../bao-cao-chessnet.tex
+\section{Xây dựng và khảo sát dữ liệu}
+\subsection{Nguồn và quy mô dữ liệu}
+ChessNet sử dụng \textbf{KingBase Lite 2019}, bộ ván cờ của kỳ thủ lưu dưới dạng PGN (Portable Game Notation), phân theo mã khai cuộc ECO (Encyclopaedia of Chess Openings). Bản KingBase 200k trong dự án có đúng \(200\,000\) ván và \(16\,319\,266\) thế cờ sau tiền xử lý. Cả bốn mô hình dùng cùng bộ dữ liệu này. Bảng~\ref{tab:dataset-scales} ghi số ván, số thế và phân bố nhãn ở từng tập.
+
+\begin{table}[H]
+\centering\small
+\caption{Quy mô và phân bố nhãn của KingBase 200k. Tỷ lệ WDL tính theo số thế.}
+\label{tab:dataset-scales}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Tập & Số ván & Số thế & Thua & Hòa & Thắng \\
+\midrule
+Train & \(179\,889\) & \(14\,680\,087\) & \pct{31,17} & \pct{37,29} & \pct{31,54} \\
+Validation & \(10\,062\) & \(824\,743\) & \pct{31,02} & \pct{37,59} & \pct{31,39} \\
+Test & \(10\,049\) & \(814\,436\) & \pct{31,22} & \pct{37,19} & \pct{31,59} \\
+\midrule
+Tổng & \(200\,000\) & \(16\,319\,266\) & \pct{31,17} & \pct{37,30} & \pct{31,53} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Lọc và tạo mẫu từ PGN}
+Pipeline giữ các ván cờ tiêu chuẩn có kết quả hợp lệ, cả hai kỳ thủ đạt Elo từ 2200 và ván dài ít nhất 10 nửa nước. Bộ lọc loại các giải cờ nhanh qua tên sự kiện hoặc địa điểm và áp dụng ngưỡng thời gian ước tính \(1\,500\) giây khi PGN có thẻ \texttt{TimeControl} đọc được. Ván được lấy mẫu theo nhóm tệp ECO và loại trùng theo chuỗi nước đi trước khi chia tập.
+
+Tại mỗi lượt, pipeline lưu thế cờ trước khi đi, danh sách nước hợp lệ và nước thực tế trong PGN làm nhãn policy. Nhãn WDL lấy kết quả cuối ván theo góc nhìn bên sắp đi, còn nhãn plies đếm số nửa nước còn lại trong biên bản. Bộ 200k lưu các ván theo thứ tự nước đi trong các shard NPY, mã hóa mỗi ô bằng 4 bit. Hai encoder Lc0 và FX đọc cùng các bản ghi và dùng chung nhãn cùng legal move mask.
+
+\subsection{Chia tập và hạn chế rò rỉ}
+Pipeline chia theo ván với tỷ lệ \(90/5/5\) và seed 42. Mọi thế trích từ cùng một ván nằm trong một tập. Các ván khác nhau vẫn có thể gặp cùng một thế do chơi chung khai cuộc hoặc chuyển vị. Train dùng để cập nhật tham số, validation dùng để điều chỉnh learning rate và chọn checkpoint, còn test dùng để đánh giá checkpoint đã chọn. Chữ ký metadata do script huấn luyện lưu trong cả bốn checkpoint trùng với metadata của bộ 200k hiện có.
+
+\subsection{Thống kê dữ liệu và kiểm tra chất lượng}
+Đối chiếu toàn bộ \(16\,319\,266\) bản ghi với metadata cho kết quả trùng khớp về số mẫu và số nhãn WDL theo từng tập. Nhãn policy của mọi thế đều thuộc danh sách nước hợp lệ đã lưu, các offset khớp số chỉ số trong shard và nhãn plies đều dương.
+
+Trên test, một thế có từ 1 đến 72 nước hợp lệ, trung vị là 32. Số nửa nước còn lại có trung vị 43. Có \(1\,866\) thế vượt mốc 200 nửa nước, tương đương khoảng \pct{0,23} tập test. Hòa là lớp phổ biến nhất của train và chiếm \pct{37,19} số thế test.
+

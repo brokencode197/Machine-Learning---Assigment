@@ -1,0 +1,32 @@
+\begin{thebibliography}{4}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Silver et~al.(2018)Silver, Hubert, Schrittwieser, Antonoglou, Lai, Guez, Lanctot, Sifre, Kumaran, Graepel, Lillicrap, Simonyan, and Hassabis]{silver2018}
+David Silver, Thomas Hubert, Julian Schrittwieser, Ioannis Antonoglou, Matthew Lai, Arthur Guez, Marc Lanctot, Laurent Sifre, Dharshan Kumaran, Thore Graepel, Timothy Lillicrap, Karen Simonyan, and Demis Hassabis.
+\newblock A general reinforcement learning algorithm that masters chess, shogi, and {Go} through self-play.
+\newblock \emph{Science}, 362\penalty0 (6419):\penalty0 1140--1144, 2018.
+\newblock \url{https://pubmed.ncbi.nlm.nih.gov/30523106/}. Bản có phụ lục: \url{https://www.davidsilver.uk/wp-content/uploads/2020/03/alphazero-science_compressed.pdf}.
+
+\bibitem[Czech et~al.(2024)Czech, Bl{\"u}ml, Kersting, and Steingrimsson]{czech2024}
+Johannes Czech, Jannis Bl{\"u}ml, Kristian Kersting, and Hedinn Steingrimsson.
+\newblock {Representation Matters for Mastering Chess: Improved Feature Representation in AlphaZero Outperforms Switching to Transformers}.
+\newblock arXiv:2304.14918v2, 2024.
+\newblock \url{https://arxiv.org/abs/2304.14918v2}.
+
+\bibitem[Mathiot et~al.(2026)Mathiot, Goudet, and Cazenave]{mathiot2026}
+Rapha{\"e}l Mathiot, Olivier Goudet, and Tristan Cazenave.
+\newblock {Optimized Kernels in MobileNet Architectures for Computer Chess}.
+\newblock \emph{ICGA Journal}, 48\penalty0 (2):\penalty0 38--61, 2026.
+\newblock \url{https://doi.org/10.1177/13896911261467835}.
+
+\bibitem[{Leela Chess Zero contributors}()]{lc0encoder}
+{Leela Chess Zero contributors}.
+\newblock {Leela Chess Zero}: Classical 112-plane input encoder.
+\newblock Mã nguồn \texttt{src/neural/encoder.cc}.
+\newblock Định dạng \texttt{INPUT\_CLASSICAL\_112\_PLANE}. \url{https://github.com/LeelaChessZero/lc0/blob/master/src/neural/encoder.cc}.
+
+\end{thebibliography}

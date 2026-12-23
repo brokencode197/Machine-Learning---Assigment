@@ -1,0 +1,332 @@
+% !TeX root = ../bao-cao-chessnet.tex
+\section{Cơ sở lý thuyết và kiến trúc mạng}
+\subsection{Kiến trúc tổng quan}
+ChessNet được xây dựng dựa trên kiến trúc Policy--Value Network của AlphaZero~\citep{silver2018}, trong đó các đặc trưng của trạng thái bàn cờ được trích xuất thông qua một backbone dùng chung trước khi đưa vào các nhánh dự đoán. Do bàn cờ vua có cấu trúc không gian \(8\times8\), CNN được lựa chọn để khai thác mối quan hệ về vị trí giữa các quân cờ.
+
+Thay vì sử dụng backbone ResNet như AlphaZero, nhóm lựa chọn MobileNet nhằm giảm số lượng tham số và chi phí tính toán, phù hợp với mục tiêu xây dựng mô hình gọn nhẹ. Kiến trúc được thiết kế để hỗ trợ hai phương pháp biểu diễn đầu vào (Lc0 và FX) và hai loại convolution kernel (kernel chuẩn \(3\times3\) và KRB), qua đó cho phép khảo sát ảnh hưởng của từng lựa chọn trong cùng một kiến trúc mạng.
+
+Như minh họa trong Hình~\ref{fig:full-network}, tensor đầu vào được ánh xạ về kích thước \(96\times8\times8\) thông qua Stem, sau đó đi qua sáu MobileNet Block. Các đặc trưng thu được được sử dụng đồng thời bởi ba nhánh đầu ra: Policy dự đoán nước đi, WDL ước lượng xác suất thắng, hòa và thua, còn Plies dự đoán số nửa nước còn lại của ván cờ.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm]
+\node[report box,text width=28mm] (input) {Input\\Lc0 \(112\times8\times8\)\\FX \(51\times8\times8\)};
+\node[report box,text width=22mm,right=of input] (stem) {Stem\\\(96\times8\times8\)};
+\node[report box,text width=33mm,right=of stem] (trunk) {\(6\times\) MobileNet\\Kernel \(3\times3\) / KRB\\\(96\times8\times8\)};
+\node[report box,text width=24mm,right=9mm of trunk,yshift=14mm] (policy) {Policy\\\(4\,672\) logit};
+\node[report box,text width=24mm,right=9mm of trunk] (wdl) {WDL\\3 logit};
+\node[report box,text width=24mm,right=9mm of trunk,yshift=-14mm] (plies) {Plies\\1 giá trị};
+\draw[report arrow] (input) -- (stem);
+\draw[report arrow] (stem) -- (trunk);
+\foreach \h in {policy,wdl,plies} {
+  \draw[report arrow] (trunk.east) -- ++(4mm,0) |- (\h.west);
+}
+\end{tikzpicture}
+\caption{Luồng xử lý từ tensor đầu vào đến ba đầu ra của ChessNet.}
+\label{fig:full-network}
+\end{figure}
+
+\subsection{Biểu diễn đầu vào và mã hóa nước đi}
+
+\subsubsection{Biểu diễn trạng thái bàn cờ theo Lc0 và FX v2}
+
+Để xử lý trạng thái bàn cờ bằng mạng tích chập, các thông tin
+về vị trí quân cờ, lịch sử nước đi và trạng thái ván đấu được
+mã hóa thành các plane kích thước \(8\times8\). Cách lựa chọn
+và tổ chức các plane ảnh hưởng đến lượng thông tin mà mạng
+nhận được cũng như khả năng học các đặc trưng của thế cờ.
+Trong ChessNet, nhóm khảo sát hai phương pháp biểu diễn dựa
+trên Leela Chess Zero (Lc0) và FX v2 của Czech và cộng sự.
+
+\paragraph{Biểu diễn theo Lc0.}
+Nhóm dùng định dạng cổ điển của Leela Chess Zero~\citep{lc0encoder}, theo cách lưu chuỗi trạng thái của AlphaZero~\citep{silver2018}. Đầu vào lưu thế hiện tại cùng tối đa bảy thế trước đó, giúp mạng theo dõi thay đổi trên toàn bàn qua từng lượt. Bảng~\ref{tab:lc0-planes} tóm tắt 112 plane của biểu diễn này trong ChessNet.
+
+\begin{table}[H]
+\centering\small
+\renewcommand{\arraystretch}{1.05}
+\caption[Đặc trưng đầu vào Lc0 trong ChessNet.]{Đặc trưng đầu vào Lc0 trong ChessNet, dựa trên định dạng cổ điển của bộ mã hóa Leela Chess Zero~\citep{lc0encoder}.}
+\label{tab:lc0-planes}
+\begin{tabularx}{\linewidth}{@{}l r Y@{}}
+\toprule
+Nhóm đặc trưng & Số plane & Mô tả \\
+\midrule
+Vị trí quân & 96 & 12 plane cho mỗi trạng thái, ghi vị trí quân của hai bên. \\
+Lặp thế & 8 & Một cờ lặp thế cho mỗi trạng thái. \\
+Quyền nhập thành & 4 & Hai quyền nhập thành của mỗi bên. \\
+Bên sắp đi và luật 50 nước & 2 & Cờ Đen đi và bộ đếm nửa nước theo luật 50 nước. \\
+Plane hằng & 2 & Một plane toàn 0 và một plane toàn 1. \\
+\midrule
+\textbf{Tổng} & \textbf{112} & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Biểu diễn theo FX v2.}
+Thay vì chỉ tập trung cải tiến kiến trúc mạng, Czech và cộng sự~\citep{czech2024} khảo sát ảnh hưởng của việc bổ sung các đặc trưng đầu vào đối với khả năng chơi cờ của mô hình. Ý tưởng chính của phương pháp là cung cấp trực tiếp những thông tin có ý nghĩa đối với việc đánh giá thế cờ, kể cả khi chúng có thể được suy ra từ các đặc trưng đã có. Theo các tác giả, việc tính toán trước những đặc trưng này giúp mạng không phải tự học toàn bộ các quan hệ tương ứng trong quá trình huấn luyện. Khác với Lc0, phương pháp biểu diễn được sử dụng trong bài báo chỉ lưu vị trí quân ở thế cờ hiện tại và biểu diễn lịch sử thông qua ô xuất phát, ô đích của tám nửa nước gần nhất.
+
+Ở V2.0, các tác giả bỏ plane màu của bên sắp đi để hạn chế thiên lệch về phía Trắng và bỏ số thứ tự nước đi, đồng thời giữ bộ đếm luật 50 nước. Bảng 4 của bài báo ghi nhận sai số đánh giá thế cờ thấp hơn và sức cờ tăng khoảng 97 Elo so với V1.0 trong điều kiện thử nghiệm của các tác giả~\citep{czech2024}. Nhóm chọn FX v2 để khảo sát liệu cách biểu diễn này có giúp một mạng nhỏ như ChessNet dự đoán tốt hơn khi so với Lc0. Bản gốc có 52 plane. ChessNet chỉ xét cờ vua tiêu chuẩn nên nhóm bỏ plane \texttt{is960}, còn 51 plane như trình bày ở Bảng~\ref{tab:fx-planes}.
+
+\begin{table}[H]
+\centering\small
+\renewcommand{\arraystretch}{1.05}
+\caption[Đặc trưng đầu vào FX v2 trong ChessNet.]{Đặc trưng đầu vào FX v2 trong ChessNet, lược theo các đặc trưng của Inputs V2.0 ở Bảng 3 của Czech và cộng sự~\citep{czech2024}.}
+\label{tab:fx-planes}
+\begin{tabularx}{\linewidth}{@{}l r Y@{}}
+\toprule
+Nhóm đặc trưng & Số plane & Mô tả \\
+\midrule
+Vị trí quân hiện tại & 12 & Vị trí quân theo loại và theo bên. \\
+Lịch sử nước đi & 16 & Ô xuất phát và ô đích của tám nửa nước gần nhất. \\
+Trạng thái theo luật cờ & 8 & Cờ lặp thế, ô bắt Tốt qua đường, quyền nhập thành và bộ đếm luật 50 nước. \\
+Mask quân và màu ô & 3 & Mask vị trí toàn bộ quân của mỗi bên và mẫu màu ô. \\
+Tương quan lực lượng & 10 & Chênh lệch số quân giữa hai bên và số quân của bên sắp đi, tính theo từng loại ngoài Vua. \\
+Tượng khác màu và quân chiếu & 2 & Cờ Tượng khác màu và vị trí các quân đang chiếu. \\
+\midrule
+\textbf{Tổng} & \textbf{51} & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trong cả hai cách biểu diễn, nhóm quy ước bên sắp đi là \(P_1\) và đối phương là \(P_2\). Khi Đen đến lượt, ChessNet đảo hàng và giữ nguyên cột cho thế hiện tại và lịch sử.
+
+\subsubsection{Không gian hành động và legal move mask}
+
+Trong cờ vua, số lượng nước đi hợp lệ thay đổi tùy theo trạng thái
+bàn cờ, còn mạng neural cần một không gian đầu ra
+có kích thước cố định. Để giải quyết vấn đề này,
+ChessNet sử dụng phương pháp mã hóa hành động
+\(8\times8\times73\) của AlphaZero~\citep{silver2018},
+trong đó mỗi ô xuất phát trên bàn cờ được gán
+73 mã nước đi:
+
+\begin{itemize}
+    \item 56 mã biểu diễn tám hướng di chuyển,
+    mỗi hướng có tối đa bảy ô.
+
+    \item 8 mã biểu diễn các hướng di chuyển của Mã.
+
+    \item 9 mã biểu diễn các trường hợp phong cấp
+    thành Mã, Tượng hoặc Xe.
+\end{itemize}
+
+Trường hợp phong cấp thành Hậu được biểu diễn bằng
+mã hướng di chuyển tương ứng. Với chỉ số ô xuất phát
+\(i\) và mã nước đi \(j\), một hành động được ánh xạ
+vào vector đầu ra theo công thức:
+
+\[
+    a = 73i+j,
+    \qquad
+    i\in\{0,\ldots,63\},
+    \quad
+    j\in\{0,\ldots,72\}.
+\]
+
+Do đó, Policy Head tạo ra tổng cộng
+
+\[
+    8\times8\times73 = 4\,672
+\]
+
+logit, tương ứng với không gian hành động cố định
+của mô hình.
+
+Tuy nhiên, tại mỗi thế cờ, chỉ một phần các hành động
+trong không gian này là hợp lệ. Thay vì yêu cầu mạng
+tự học toàn bộ quy tắc di chuyển của các quân cờ,
+ChessNet sử dụng legal move mask để giới hạn phân phối
+xác suất trên tập nước đi được luật cờ cho phép.
+
+Gọi \(A(s)\) là tập nước đi hợp lệ tại thế cờ \(s\)
+và \(\ell_\theta(s,a)\) là logit tương ứng với hành động
+\(a\). Các logit ngoài tập \(A(s)\) được đặt về
+\(-\infty\) trước khi thực hiện softmax:
+
+\[
+p_\theta(a\mid s)=
+\begin{cases}
+    \dfrac{\exp\ell_\theta(s,a)}
+    {\displaystyle\sum_{b\in A(s)}
+    \exp\ell_\theta(s,b)}, & a\in A(s),\\[6pt]
+    0, & a\notin A(s).
+\end{cases}
+\]
+
+Cách xử lý này bảo đảm các nước đi không hợp lệ
+có xác suất bằng 0, đồng thời cho phép mạng tập trung
+học cách phân biệt và xếp hạng các nước đi hợp lệ.
+Trong quá trình huấn luyện có giám sát, nước đi thực tế
+\(a^\star\) của kỳ thủ được sử dụng làm nhãn cho
+Policy Head, với hàm mất mát cross-entropy:
+
+\[
+    \mathcal{L}_{\mathrm{policy}}
+    =-\log p_\theta(a^\star\mid s).
+\]
+
+\subsection{MobileNet Block}
+Nhóm tham khảo MobileNet Block ở Hình 3 trong bài báo của Mathiot và cộng sự~\citep{mathiot2026}. Hình~\ref{fig:mobile-block} minh họa block do nhóm hiện thực trong ChessNet với kernel chuẩn \(3\times3\). Để khảo sát KRB, nhóm thay kernel ở lớp depthwise nhằm thay đổi các ô mà mỗi kênh đọc, đồng thời giữ nguyên lớp \(1\times1\) kết hợp các kênh phía sau.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm,
+  layer/.style={report box,text width=56mm,inner sep=1.3mm,font=\small},
+  endpoint/.style={font=\small},
+  sum/.style={circle,draw=accent,inner sep=0pt,minimum size=5mm},
+  flow/.style={draw=accent,line width=.65pt,-{Latex[length=1.6mm,width=1.1mm]},shorten >=.45mm}
+]
+\node[endpoint] (in) {Đầu vào \(96\times8\times8\)};
+\node[layer,below=of in] (expand) {\textbf{Pointwise \(1\times1\)}\\\(96\to576\) kênh \(\cdot\) BN \(\cdot\) ReLU};
+\node[layer,fill=darkcell,below=of expand] (depth) {\textbf{Depthwise \(3\times3\)}\\\(576\) kênh \(\cdot\) BN \(\cdot\) ReLU};
+\node[layer,below=of depth] (project) {\textbf{Pointwise \(1\times1\)}\\\(576\to96\) kênh \(\cdot\) BN \(\cdot\) Nhân hệ số SE};
+\node[sum,below=of project] (add) {\(+\)};
+\node[endpoint,below=of add] (out) {ReLU \(\to\) Đầu ra \(96\times8\times8\)};
+\draw[flow] (in.south) -- (expand.north);
+\draw[flow] (expand.south) -- (depth.north);
+\draw[flow] (depth.south) -- (project.north);
+\draw[flow] (project.south) -- (add.north);
+\draw[flow] (add.south) -- (out.north);
+\coordinate (skip-start) at ([yshift=-2.5mm]in.south);
+\coordinate (skip-side) at ([xshift=8mm]depth.east);
+\draw[flow,densely dashed,rounded corners=1mm] (skip-start) -| (skip-side) |- (add.east);
+\fill[accent] (skip-start) circle (1.1pt);
+\node[anchor=west,font=\scriptsize,text=accent] at ([xshift=1.2mm]skip-side) {Nối tắt};
+\end{tikzpicture}
+\caption{MobileNet Block của ChessNet với kernel chuẩn \(3\times3\).}
+\label{fig:mobile-block}
+\end{figure}
+
+\subsubsection{Custom kernel cho bàn cờ vua (KRB)}
+Với kernel chuẩn \(3\times3\), mọi kênh đọc cùng một vùng gồm ô tâm và tám ô liền kề. KRB mở cửa sổ ra \(5\times5\) rồi chia 24 ô ngoài tâm thành ba nhóm vị trí theo mẫu di chuyển của Mã, Xe và Tượng (Hình~\ref{fig:krb}). Mỗi mask đọc ô tâm cùng tám ô của một nhóm. Mask Mã đọc các vị trí lệch hình chữ L, mask Xe đọc theo hàng và cột, còn mask Tượng đọc theo đường chéo. Chẳng hạn, từ tâm \texttt{d4}, mask Mã đọc được ô \texttt{f5}, nằm ngoài vùng \(3\times3\).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=4.6mm,y=4.6mm]
+\kernelgrid{0}{Chuẩn \(3\times3\)}{accent}{-1/-1,0/-1,1/-1,-1/0,0/0,1/0,-1/1,0/1,1/1}
+\kernelgrid{7}{Mã}{knightmask}{-1/-2,1/-2,-2/-1,2/-1,0/0,-2/1,2/1,-1/2,1/2}
+\kernelgrid{14}{Xe}{rookmask}{0/-2,0/-1,-2/0,-1/0,0/0,1/0,2/0,0/1,0/2}
+\kernelgrid{21}{Tượng}{bishopmask}{-2/-2,2/-2,-1/-1,1/-1,0/0,-1/1,1/1,-2/2,2/2}
+\end{tikzpicture}
+\caption[Mask của kernel chuẩn và KRB.]{Mask của kernel chuẩn \(3\times3\) và ba mask KRB, dựa trên Hình 4--7 của Mathiot và cộng sự~\citep{mathiot2026}.}
+\label{fig:krb}
+\end{figure}
+
+\subsubsection{Phân nhóm kênh và hiện thực KRB}
+Với KRB, ChessNet chia 576 kênh thành ba nhóm, mỗi nhóm 192 kênh và dùng một mask tương ứng (Hình~\ref{fig:krb-channels}). Mỗi kênh học chín trọng số riêng theo mask của nhóm mình. Vì vậy, cả lớp quan sát được ba mẫu di chuyển trong khi vẫn có \(576\times9=5\,184\) trọng số depthwise, bằng cấu hình dùng kernel chuẩn. Lớp \(1\times1\) sau depthwise kết hợp đặc trưng từ cả ba nhóm.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=3mm and 7mm]
+\node[report box,text width=29mm] (a) {Sau mở rộng\\\(576\times8\times8\)};
+\node[report box,fill=knightmask!18,text width=43mm,right=of a,yshift=15mm] (k) {Kênh 0–191\\Mask Mã};
+\node[report box,fill=rookmask!18,text width=43mm,right=of a] (r) {Kênh 192–383\\Mask Xe};
+\node[report box,fill=bishopmask!18,text width=43mm,right=of a,yshift=-15mm] (b) {Kênh 384–575\\Mask Tượng};
+\node[report box,text width=36mm,right=of r] (out) {Conv \(1\times1\)\\\(576\to96\) kênh};
+\foreach \group in {k,r,b} {
+  \draw[report arrow] (a.east) -- ++(3mm,0) |- (\group.west);
+  \draw[report arrow] (\group.east) -- ++(3mm,0) |- (out.west);
+}
+\end{tikzpicture}
+\caption{Phân nhóm kênh KRB trong một khối của ChessNet. Các kênh được trộn ở phép chiếu \(1\times1\) sau depthwise.}
+\label{fig:krb-channels}
+\end{figure}
+
+Khi chạy bằng PyTorch, ChessNet đặt chín trọng số vào các ô tương ứng của kernel \(5\times5\) và điền 0 ở các ô còn lại. Toán tử tích chập vẫn xử lý cửa sổ 25 ô, vì vậy số FLOPs ước tính cao hơn kernel chuẩn dù số trọng số học được bằng nhau.
+
+\subsection{Kiến trúc các đầu ra (Output Heads)}
+\subsubsection{Policy Head}
+Policy Head dự đoán điểm ưu tiên của từng hành động. Nhóm dùng đầu tích chập theo hướng AlphaZero, với 73 kênh đầu ra tương ứng 73 mã nước trên mỗi ô~\citep{silver2018}. Hình~\ref{fig:policy-head} cho thấy cách ChessNet đổi tensor \(73\times8\times8\) thành \(8\times8\times73\) trước khi làm phẳng. Nhờ vậy, 73 logit của cùng một ô nằm liền nhau theo quy ước \(73i+j\).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm]
+\node[report box,text width=24mm] (in) {Từ backbone\\\(96\times8\times8\)};
+\node[report box,text width=25mm,right=of in] (mix) {Conv \(3\times3\)\\BN, ReLU\\\(96\times8\times8\)};
+\node[report box,text width=25mm,right=of mix] (move) {Conv \(1\times1\)\\\(73\times8\times8\)};
+\node[report box,text width=25mm,right=of move] (order) {Đổi thứ tự chiều\\\(8\times8\times73\)};
+\node[report box,text width=19mm,right=of order] (out) {Làm phẳng\\\(4\,672\) logit};
+\draw[report arrow] (in) -- (mix);
+\draw[report arrow] (mix) -- (move);
+\draw[report arrow] (move) -- (order);
+\draw[report arrow] (order) -- (out);
+\end{tikzpicture}
+\caption{Policy Head và kích thước tensor cho một thế cờ.}
+\label{fig:policy-head}
+\end{figure}
+
+Nếu làm phẳng tensor \(96\times8\times8\) rồi dùng một lớp Fully Connected để tạo \(4\,672\) logit, lớp này cần \((96\cdot8\cdot8)\cdot4\,672+4\,672=28\,709\,440\) tham số. Nhóm chọn tích chập \(1\times1\) để tạo 73 logit ngay tại mỗi ô xuất phát. Lớp tích chập dùng chung trọng số trên cả 64 ô, nên chỉ cần \(96\cdot73+73=7\,081\) tham số.
+
+\subsubsection{WDL Head}
+Đầu giá trị vô hướng của ChessNet dùng \(\hat v(s)=\tanh(z)\in[-1,1]\) để hồi quy nhãn \(z^\star\in\{-1,0,1\}\), ứng với thua, hòa và thắng. WDL Head trong cấu hình WDLP dự đoán riêng ba khả năng, theo cách biểu diễn được Czech và cộng sự khảo sát~\citep{czech2024}. Mô hình trả ba logit theo thứ tự thua, hòa, thắng. Softmax chuyển chúng thành xác suất \((p_{\mathrm{L}},p_{\mathrm{D}},p_{\mathrm{W}})\) từ góc nhìn bên sắp đi.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm]
+\node[report box,text width=24mm] (in) {Từ backbone\\\(96\times8\times8\)};
+\node[report box,text width=25mm,right=of in] (reduce) {Conv \(1\times1\)\\BN, ReLU\\\(8\times8\times8\)};
+\node[report box,text width=18mm,right=of reduce] (flat) {Làm phẳng\\\(512\)};
+\node[report box,text width=24mm,right=of flat] (hidden) {Linear \(512\to128\)\\ReLU};
+\node[report box,text width=25mm,right=of hidden] (out) {Linear \(128\to3\)\\Logit L, D, W};
+\draw[report arrow] (in) -- (reduce);
+\draw[report arrow] (reduce) -- (flat);
+\draw[report arrow] (flat) -- (hidden);
+\draw[report arrow] (hidden) -- (out);
+\end{tikzpicture}
+\caption{WDL Head trong ChessNet. Softmax được áp dụng lên ba logit khi cần xác suất.}
+\label{fig:wdl-head}
+\end{figure}
+
+MCTS dùng giá trị kỳ vọng ở nút lá
+\[
+v(s)=\mathbb{E}[z^\star\mid s]=p_{\mathrm{W}}(s)-p_{\mathrm{L}}(s).
+\]
+Hai phân phối trong Hình~\ref{fig:wdlp} có cùng \(v=0\), dù xác suất hòa lần lượt là \pct{80} và \pct{10}. Giao diện hiển thị cả ba xác suất, nên vẫn thể hiện được sự khác biệt giữa hai trường hợp.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=85mm,y=8mm]
+  \node[anchor=east,font=\small] at (-.03,2.4) {Thế A};
+  \node[anchor=east,font=\small] at (-.03,1.1) {Thế B};
+  \foreach \height/\win/\drawend/\labelwin/\labeldraw/\labelloss in {
+    2.4/.10/.90/10/80/10,
+    1.1/.45/.55/45/10/45} {
+    \fill[wdlWin] (0,\height-.40) rectangle (\win,\height+.40);
+    \fill[wdlDraw] (\win,\height-.40) rectangle (\drawend,\height+.40);
+    \fill[wdlLoss] (\drawend,\height-.40) rectangle (1,\height+.40);
+    \node[white,font=\small] at (\win/2,\height) {\labelwin\%};
+    \node[font=\small] at ({(\win+\drawend)/2},\height) {\labeldraw\%};
+    \node[font=\small] at ({(\drawend+1)/2},\height) {\labelloss\%};
+    \node[anchor=west,font=\small] at (1.02,\height) {\(v=0\)};
+  }
+  \foreach \pos/\legendcolor/\name in {.10/wdlWin/Thắng,.40/wdlDraw/Hòa,.65/wdlLoss/Thua} {
+    \fill[\legendcolor] (\pos,-.18) rectangle ++(.045,.34);
+    \node[anchor=west,font=\small] at (\pos+.05,0) {\name};
+  }
+\end{tikzpicture}
+\caption[Hai phân phối WDL có cùng giá trị vô hướng.]{Hai phân phối WDL giả định có cùng giá trị vô hướng. Các tỷ lệ dùng để minh họa và được biểu diễn theo thứ tự thắng, hòa, thua.}
+\label{fig:wdlp}
+\end{figure}
+
+\subsubsection{Plies Head}
+Plies Head dự đoán số nửa nước từ thế hiện tại đến cuối ván. Với thiết lập mặc định, nhãn lấy số nửa nước còn lại \(t\) trong biên bản và chuẩn hóa thành \(\min(t,200)/100\). Nhánh này nhận cùng tensor từ backbone như WDL Head và học bộ trọng số riêng. Lớp Softplus cho đầu ra dương ở thang chuẩn hóa, như Hình~\ref{fig:plies-head}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm]
+\node[report box,text width=24mm] (in) {Từ backbone\\\(96\times8\times8\)};
+\node[report box,text width=25mm,right=of in] (reduce) {Conv \(1\times1\)\\BN, ReLU\\\(8\times8\times8\)};
+\node[report box,text width=18mm,right=of reduce] (flat) {Làm phẳng\\\(512\)};
+\node[report box,text width=24mm,right=of flat] (hidden) {Linear \(512\to128\)\\ReLU};
+\node[report box,text width=25mm,right=of hidden] (out) {Linear \(128\to1\)\\Softplus};
+\draw[report arrow] (in) -- (reduce);
+\draw[report arrow] (reduce) -- (flat);
+\draw[report arrow] (flat) -- (hidden);
+\draw[report arrow] (hidden) -- (out);
+\end{tikzpicture}
+\caption{Plies Head trong ChessNet. Đầu ra là một giá trị ở thang chuẩn hóa.}
+\label{fig:plies-head}
+\end{figure}
+
+Giao diện nhân dự đoán với 100 để hiển thị theo đơn vị nửa nước. Mốc 200 dùng để chặn nhãn, còn đầu ra Softplus có thể vượt 2 ở thang chuẩn hóa. Trong ChessNet, Plies là mục tiêu phụ khi huấn luyện và là thông tin hiển thị khi phân tích thế cờ. MCTS dùng Policy và giá trị tính từ WDL.
+

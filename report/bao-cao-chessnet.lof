@@ -1,0 +1,12 @@
+\babel@toc {english}{}\relax 
+\contentsline {figure}{\numberline {2.1}{\ignorespaces Luồng xử lý từ tensor đầu vào đến ba đầu ra của ChessNet.}}{3}{figure.2.1}%
+\contentsline {figure}{\numberline {2.2}{\ignorespaces MobileNet Block của ChessNet với kernel chuẩn \(3\times 3\).}}{7}{figure.2.2}%
+\contentsline {figure}{\numberline {2.3}{\ignorespaces So sánh mask của kernel chuẩn và KRB.}}{7}{figure.2.3}%
+\contentsline {figure}{\numberline {2.4}{\ignorespaces Phân nhóm kênh KRB trong một khối của ChessNet. Các kênh được trộn ở phép chiếu \(1\times 1\) sau depthwise.}}{8}{figure.2.4}%
+\contentsline {figure}{\numberline {2.5}{\ignorespaces Policy Head và kích thước tensor cho một thế cờ.}}{8}{figure.2.5}%
+\contentsline {figure}{\numberline {2.6}{\ignorespaces WDL Head trong ChessNet. Softmax được áp dụng lên ba logit khi cần xác suất.}}{9}{figure.2.6}%
+\contentsline {figure}{\numberline {2.7}{\ignorespaces Hai phân phối WDL có cùng giá trị vô hướng.}}{9}{figure.2.7}%
+\contentsline {figure}{\numberline {2.8}{\ignorespaces Plies Head trong ChessNet. Đầu ra là một giá trị ở thang chuẩn hóa.}}{9}{figure.2.8}%
+\contentsline {figure}{\numberline {5.1}{\ignorespaces Thay đổi Policy Top-1 và WDL accuracy trên tập test KingBase 200k. Mỗi dòng lấy kết quả của mô hình sau mũi tên trừ kết quả của mô hình trước mũi tên.}}{15}{figure.5.1}%
+\contentsline {figure}{\numberline {5.2}{\ignorespaces Validation loss và Policy Top-1 theo số bước cập nhật của bốn mô hình trên KingBase 200k.}}{15}{figure.5.2}%
+\contentsline {figure}{\numberline {5.3}{\ignorespaces Chất lượng dự đoán trên tập test KingBase 200k theo chi phí tính toán và thông lượng forward FP32 trên GTX 1050 ở batch size 64.}}{18}{figure.5.3}%
