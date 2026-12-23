@@ -1,0 +1,29 @@
+% !TeX root = ../bao-cao-chessnet.tex
+\section{Tái lập thực nghiệm}
+\label{app:reproduce}
+Từ thư mục gốc, \path{scripts/preprocess.py} chuyển PGN thành các shard NPY và ghi metadata. \path{scripts/train.py} đọc cấu hình kiến trúc từ \path{config/}. Lệnh dưới đây dùng bản KingBase 200k trong dự án và các tham số chung được lưu trong bốn checkpoint. Thay mã cấu hình và thư mục đầu ra tương ứng để chạy từng mô hình.
+
+{\small\singlespacing
+\begin{verbatim}
+python scripts/train.py --config-model config/m4.yaml \
+  --data-dir datasets/processed/kingbase_200k \
+  --dir-output checkpoints/repro_m4 --evaluate-test \
+  --batch-size 2048 --seed 42 --learning-rate 0.001 \
+  --weight-decay 0.0001 --grad-clip 5 --amp --bf16 --compile \
+  --validate-per-epoch 5 --loss-per-epoch 20
+\end{verbatim}
+}
+
+Kết quả train, validation và test nằm cạnh \texttt{best.pt} trong từng thư mục sau.
+
+\begin{itemize}
+  \item M1: \path{checkpoints/m1_kingbase200k/}
+  \item M2: \path{checkpoints/m2_kingbase200k/m2_kingbase200k/}
+  \item M3: \path{checkpoints/m3_kingbase200k/m3_kingbase200k/}
+  \item M4: \path{checkpoints/m4_kingbase200k/}
+\end{itemize}
+
+Dùng \path{scripts/eval_elo.py} để chạy giải và \path{scripts/benchmark_perf.py} để đo cấu hình forward. Để tái lập chính xác một checkpoint đã lưu, cần thêm lịch sử resume của lần chạy (nếu có), ngân sách cập nhật thực tế và môi trường phần mềm tương ứng.
+
+Sau khi có các tệp kết quả, chạy \texttt{python scripts/plot\_report.py} từ thư mục gốc để vẽ lại các biểu đồ Policy Top-1, WDL accuracy, validation và đánh đổi trên GPU.
+

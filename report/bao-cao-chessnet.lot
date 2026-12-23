@@ -1,0 +1,13 @@
+\babel@toc {english}{}\relax 
+\contentsline {table}{\numberline {2.1}{\ignorespaces Đặc trưng đầu vào Lc0 trong ChessNet.}}{4}{table.2.1}%
+\contentsline {table}{\numberline {2.2}{\ignorespaces Đặc trưng đầu vào FX v2 trong ChessNet.}}{5}{table.2.2}%
+\contentsline {table}{\numberline {2.3}{\ignorespaces Tám ô mà mỗi nhân đọc quanh tâm \texttt {d4}.}}{7}{table.2.3}%
+\contentsline {table}{\numberline {3.1}{\ignorespaces Quy mô và phân bố nhãn của KingBase 200k. Tỷ lệ WDL tính theo số thế.}}{10}{table.3.1}%
+\contentsline {table}{\numberline {4.1}{\ignorespaces Cấu hình từng mô hình ChessNet theo các tệp YAML.}}{11}{table.4.1}%
+\contentsline {table}{\numberline {4.2}{\ignorespaces Checkpoint được chọn theo validation loss trên KingBase 200k.}}{12}{table.4.2}%
+\contentsline {table}{\numberline {5.1}{\ignorespaces Kết quả của bốn checkpoint trên cùng \(814\,436\) thế test KingBase 200k. Giá trị in đậm là tốt nhất theo từng cột.}}{14}{table.5.1}%
+\contentsline {table}{\numberline {5.2}{\ignorespaces Elo neo từ giải đối kháng đã lưu của M4-200k và M4-10k.}}{16}{table.5.2}%
+\contentsline {table}{\numberline {5.3}{\ignorespaces Đánh giá bốn checkpoint KingBase 200k trên 20 thế Tượng khác màu.}}{16}{table.5.3}%
+\contentsline {table}{\numberline {5.4}{\ignorespaces Kích thước checkpoint và tốc độ forward FP32 trên CPU Intel Core i7-1355U, một luồng.}}{17}{table.5.4}%
+\contentsline {table}{\numberline {5.5}{\ignorespaces Số tham số, FLOPs ước tính, độ trễ p50 và thông lượng forward FP32 trên GTX 1050.}}{17}{table.5.5}%
+\contentsline {table}{\numberline {6.1}{\ignorespaces Kết quả phân tích của M4-200k trên CPU bằng PyTorch. Thế sau \texttt {1.e4 a6 2.e5 Nc6 3.Nf3 b6 4.Bb5 axb5 5.O-O d5}, Trắng đi.}}{19}{table.6.1}%

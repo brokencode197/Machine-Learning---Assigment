@@ -1,8 +1,8 @@
-name: m4
+name: m2
 version: v2
 head: wdlp
 backbone: mobilenet
-kernel: krb
+kernel: standard
 channels: 96
 blocks: 6
 expansion: 6

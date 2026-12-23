@@ -1,0 +1,15 @@
+% !TeX root = ../bao-cao-chessnet.tex
+\section{Giới hạn và hướng mở rộng}
+
+\subsection{Giới hạn hiện tại}
+Nhóm huấn luyện mỗi cấu hình với một seed, và lần chạy M2 có ít bước cập nhật hơn ba cấu hình còn lại. Vì vậy, các chênh lệch nhỏ trên KingBase 200k có thể thay đổi ở lần huấn luyện khác. Cả bốn mô hình đều dùng WDLP, nên thực nghiệm hiện tại chưa đo riêng ảnh hưởng của đầu ra này. Bộ 20 thế Tượng khác màu chỉ khảo sát một dạng tàn cuộc.
+
+Về sức cờ, giải đối kháng đã lưu chỉ có M4. Phép so sánh Policy và MCTS dùng số mô phỏng cố định cho MCTS, nên chưa cho biết hai chế độ chơi ra sao khi có cùng thời gian mỗi nước. Kết quả ONNX INT8 hiện mới phản ánh dung lượng, độ trễ forward và chất lượng dự đoán trên các thế tĩnh.
+
+\subsection{Hướng mở rộng}
+\begin{itemize}
+  \item \textbf{Kiểm tra độ ổn định của kết quả.} Nhóm có thể huấn luyện lại M1--M4 với cùng số bước cập nhật và nhiều seed, rồi báo cáo trung bình và độ biến thiên của các chỉ số. Khi đánh giá WDLP, nhóm có thể giữ nguyên backbone, biểu diễn và kernel, rồi thay bằng đầu giá trị vô hướng để tạo cặp đối chứng.
+  \item \textbf{Đánh giá sức cờ trong cùng điều kiện.} Nhóm có thể tổ chức đối kháng cho cả bốn cấu hình với cùng bộ khai cuộc và thời gian mỗi nước. Cách thiết lập này cũng có thể dùng để so sánh Policy với MCTS và kiểm tra ảnh hưởng của lượng tử hóa INT8 lên sức cờ.
+  \item \textbf{Tối ưu suy luận.} Nhóm có thể thử hiện thực KRB khai thác trực tiếp các vị trí có trọng số, sau đó đo lại độ trễ và thông lượng để xem mức cải thiện trên từng thiết bị.
+\end{itemize}
+

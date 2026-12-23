@@ -1,0 +1,30 @@
+% !TeX root = ../bao-cao-chessnet.tex
+\section{Giới thiệu}
+\subsection{Giới thiệu bài toán và động lực thực hiện}
+Trong xây dựng chess engine, hai hướng tiếp cận phổ biến là tìm kiếm kết hợp với hàm đánh giá được thiết kế thủ công và tìm kiếm kết hợp với mạng neural. Các engine truyền thống thường sử dụng thuật toán alpha--beta để duyệt cây trò chơi, đồng thời đánh giá thế cờ dựa trên những đặc trưng như tương quan lực lượng, khả năng di chuyển của quân cờ và độ an toàn của Vua. Với sự phát triển của Deep Learning, mạng neural được sử dụng để học cách đánh giá thế cờ và hỗ trợ quá trình tìm kiếm. Stockfish kết hợp alpha--beta search với mạng NNUE để đánh giá thế cờ,\footnote{\href{https://official-stockfish.github.io/docs/stockfish-wiki/Advanced-topics.html\#classical-versus-nnue-evaluation}{Tài liệu Stockfish, mục \textit{Classical versus NNUE evaluation}.}} trong khi AlphaZero sử dụng mạng học sâu kết hợp với Monte Carlo Tree Search (MCTS) và học tăng cường thông qua quá trình self-play~\citep{silver2018}.
+
+Việc sử dụng mạng neural đặt ra bài toán cân bằng giữa chất lượng dự đoán và chi phí tính toán, đặc biệt khi triển khai trên các thiết bị có tài nguyên hạn chế. Xuất phát từ vấn đề này, nhóm lựa chọn xây dựng ChessNet theo hướng phát triển mô hình có kích thước nhỏ, tốc độ suy luận nhanh, phù hợp triển khai trên CPU và ứng dụng web, đồng thời duy trì chất lượng dự đoán và khả năng chơi cờ ở mức hợp lý. Nhóm tập trung khảo sát các phương pháp biểu diễn trạng thái bàn cờ và thiết kế convolution kernel nhằm đánh giá ảnh hưởng của chúng đến chất lượng dự đoán và chi phí suy luận.
+
+Do quá trình huấn luyện thông qua self-play như AlphaZero đòi hỏi tài nguyên tính toán lớn, nhóm lựa chọn phương pháp học có giám sát trên các ván cờ của kỳ thủ có sẵn. Phương pháp này cho phép khai thác trực tiếp nước đi và kết quả ván đấu làm nhãn huấn luyện, qua đó giảm chi phí tạo dữ liệu và phù hợp hơn với điều kiện phần cứng hiện tại của nhóm.
+
+\subsection{Các công trình liên quan}
+\textbf{AlphaZero.} Silver và cộng sự huấn luyện mạng bằng học tăng cường qua các ván tự đấu, rồi dùng policy và giá trị thế cờ để hướng dẫn MCTS~\citep{silver2018}. Nhóm tham khảo cách AlphaZero biểu diễn nước đi và dùng dự đoán của mạng để ưu tiên các nhánh tìm kiếm.
+
+\textbf{FX và WDLP.} Czech và cộng sự khảo sát việc bổ sung đặc trưng cờ vua vào biểu diễn đầu vào và dùng WDLP để dự đoán phân phối thắng, hòa, thua cùng số nửa nước còn lại~\citep{czech2024}. Nhóm điều chỉnh biểu diễn FX cho cờ vua tiêu chuẩn và dùng đầu ra WDLP trong cả bốn cấu hình ChessNet.
+
+\textbf{KRB.} Mathiot và cộng sự khảo sát các kernel có vị trí lấy mẫu dựa trên cách di chuyển của quân cờ~\citep{mathiot2026}. Nhóm áp dụng cách kết hợp ba mẫu di chuyển của Mã, Xe và Tượng (Knight--Rook--Bishop, KRB) vào lớp tích chập theo từng kênh của MobileNet.
+
+\subsection{Phạm vi và mục tiêu thực hiện}
+Nhóm giới hạn bài toán trong cờ vua tiêu chuẩn và huấn luyện có giám sát trên các thế trích từ ván cờ KingBase Lite 2019. Nước kỳ thủ đã đi là nhãn policy, còn kết quả cuối ván và số nửa nước còn lại trong biên bản là nhãn cho WDLP.
+
+Nhóm kết hợp hai biểu diễn đầu vào Lc0 và FX với hai loại kernel, gồm kernel chuẩn \(3\times3\) và KRB. Bốn cấu hình M1--M4 dùng chung backbone MobileNet và đầu ra WDLP. Nhóm hiện thực M1 trong ChessNet với biểu diễn Lc0 và kernel chuẩn \(3\times3\) để làm mốc đối chứng. Các cặp cấu hình cùng kernel giúp khảo sát biểu diễn đầu vào, còn các cặp cùng biểu diễn giúp khảo sát kernel.
+
+Nhóm dùng các phép so sánh này để trả lời ba câu hỏi.
+\begin{enumerate}
+  \item Khi giữ nguyên kernel, thay Lc0 bằng FX ảnh hưởng thế nào đến dự đoán nước đi, kết quả ván và số nửa nước còn lại?
+  \item Khi giữ nguyên biểu diễn, KRB cải thiện những chỉ số dự đoán nào so với kernel chuẩn \(3\times3\)?
+  \item Mỗi lựa chọn đánh đổi ra sao giữa chất lượng dự đoán và số tham số, FLOPs, độ trễ suy luận, thông lượng xử lý thế cờ?
+\end{enumerate}
+
+Ngoài phần huấn luyện và thực nghiệm, nhóm còn triển khai một ứng dụng web để người dùng chơi với ChessNet hoặc nhập thế cờ ở định dạng FEN để phân tích.
+

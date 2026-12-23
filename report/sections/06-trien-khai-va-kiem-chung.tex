@@ -1,0 +1,31 @@
+% !TeX root = ../bao-cao-chessnet.tex
+\section{Triển khai và kiểm chứng ứng dụng}
+\label{sec:application}
+\subsection{Chơi tương tác và phân tích thế FEN}
+Trong chế độ chơi, ứng dụng dựng lại bàn cờ từ chuỗi nước đi, tạo legal mask rồi chọn nước hợp lệ có xác suất policy cao nhất. Với các checkpoint WDLP, giao diện hiển thị phân phối kết quả và dự đoán số nửa nước còn lại. Chế độ phân tích nhận trực tiếp FEN để dựng thế hiện tại, gồm vị trí quân, lượt đi, quyền nhập thành, ô bắt Tốt qua đường và bộ đếm. Nếu chỉ có FEN, các plane lịch sử của FX được điền 0 vì encoder không nhận chuỗi nước đã chơi.
+
+\begin{table}[H]
+\centering\small
+\caption{Kết quả phân tích của M4-200k trên CPU bằng PyTorch. Thế sau \texttt{1.e4 a6 2.e5 Nc6 3.Nf3 b6 4.Bb5 axb5 5.O-O d5}, Trắng đi.}
+\label{tab:analysis-example}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Đầu vào & Policy \texttt{exd6} & Trắng thắng & Hòa & Đen thắng & Nửa nước còn lại \\
+\midrule
+Chỉ thế FEN & \pct{97,82} & \pct{28,16} & \pct{44,21} & \pct{27,63} & \(65{,}8\) \\
+Thế và lịch sử ván & \pct{97,61} & \pct{28,38} & \pct{44,90} & \pct{26,72} & \(66{,}3\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ở thế đã chọn, M4-200k gợi ý \texttt{exd6}, nước bắt Tốt qua đường, với cả hai kiểu đầu vào. Hòa là lớp WDL có xác suất cao nhất trong hai lượt đo. Việc thêm lịch sử làm thay đổi nhẹ phân phối policy và WDL ở chính thế này. Cặp kết quả minh họa chức năng phân tích trên checkpoint, còn độ chính xác và khả năng hiệu chuẩn cần được đánh giá trên một tập thế.
+
+\subsection{Chọn nước qua UCI và chạy mô hình trên CPU}
+Qua UCI, cùng bộ dự đoán có thể chơi ở chế độ policy hoặc MCTS. Policy chọn nước có logit cao nhất trong tập nước hợp lệ. MCTS dùng policy để ưu tiên nhánh và gọi lại mạng ở các nút lá để tính \(p_{\mathrm{W}}-p_{\mathrm{L}}\). Bản triển khai trên CPU hỗ trợ PyTorch và các hiện vật ONNX của dự án, gồm bản lượng tử hóa INT8 hybrid.
+
+\subsection{Kiểm tra sau tích hợp}
+Nhóm nạp cả bốn checkpoint và chạy thử trên năm thế test ở nhiều vị trí trong dữ liệu, gồm hai thế liền kề ranh giới shard đầu tiên. Cả bốn trả đúng \(4\,672\) logit policy và giá trị WDL hữu hạn. Nhãn policy của năm thế đều được đánh dấu hợp lệ. Ví dụ FEN ở trên kiểm tra thêm đầu ra của ứng dụng với checkpoint M4-200k trên CPU.
+
+\subsection{Theo dõi sau triển khai}
+Dự án có demo và benchmark ngoại tuyến. Nếu vận hành lâu dài, có thể ghi phiên bản checkpoint, backend, phiên bản encoder, trạng thái có lịch sử và thời gian chọn nước. Các số liệu này cho phép theo dõi p95 độ trễ theo chế độ, tỷ lệ yêu cầu lỗi và tỷ lệ nước bất hợp lệ. Một bộ FEN cố định gồm nhập thành, phong cấp và bắt Tốt qua đường có thể dùng để phát hiện thay đổi sau khi cập nhật checkpoint hoặc backend. Hiện chưa có nhật ký vận hành để đánh giá các chỉ số trên trong sử dụng thực tế.
+

@@ -1,0 +1,135 @@
+% !TeX root = ../bao-cao-chessnet.tex
+\section{Kết quả thực nghiệm}
+\subsection{Chất lượng dự đoán}
+\subsubsection{Kết quả trên tập test}
+\begin{table}[H]
+\centering\small
+\caption{Kết quả của bốn checkpoint trên cùng \(814\,436\) thế test KingBase 200k. Giá trị in đậm là tốt nhất theo từng cột.}
+\label{tab:offline}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Mô hình & Top-1 & Top-5 & WDL acc. & Value MSE & Plies MAE \\
+\midrule
+M1 (Lc0, \(3\times3\)) & \pct{49,03} & \pct{87,71} & \pct{50,01} & \(0{,}5260\) & \(22{,}93\) \\
+M2 (FX v2, \(3\times3\)) & \pct{48,80} & \pct{87,45} & \pct{51,49} & \(0{,}5072\) & \(\mathbf{22{,}87}\) \\
+M3 (Lc0, KRB) & \textbf{\pct{50,46}} & \textbf{\pct{89,01}} & \pct{50,67} & \(0{,}5177\) & \(22{,}90\) \\
+M4 (FX v2, KRB) & \pct{50,34} & \pct{88,83} & \textbf{\pct{51,77}} & \(\mathbf{0{,}5026}\) & \(22{,}90\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Ảnh hưởng của FX và KRB}
+\textbf{Thay kernel chuẩn bằng KRB.} Top-1 tăng \(1{,}43\) điểm phần trăm với Lc0 (M3 so với M1) và \(1{,}54\) điểm với FX (M4 so với M2). Top-5 cũng tăng ở cả hai cặp. M3 đạt Top-1 và Top-5 cao nhất trong bốn mô hình.
+
+\textbf{Thay Lc0 bằng FX.} WDL accuracy tăng \(1{,}49\) điểm phần trăm với kernel chuẩn và \(1{,}10\) điểm với KRB. Value MSE giảm ở cả hai cặp, trong khi Top-1 giảm nhẹ, lần lượt \(0{,}23\) và \(0{,}12\) điểm phần trăm. M4 có WDL accuracy cao nhất và Value MSE thấp nhất. Plies MAE dao động trong khoảng \(22{,}87\) đến \(22{,}93\) nửa nước.
+
+Hình~\ref{fig:test-differences} thể hiện chênh lệch Top-1 và WDL accuracy khi thay một thành phần trong từng cặp cấu hình. Chênh lệch giữa hai mức thay đổi do FX là \(+0{,}11\) điểm phần trăm ở Top-1 và \(-0{,}38\) điểm ở WDL accuracy.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/chenh-lech-du-doan.pdf}
+\caption{Thay đổi Policy Top-1 và WDL accuracy trên tập test KingBase 200k. Mỗi dòng lấy kết quả của mô hình sau mũi tên trừ kết quả của mô hình trước mũi tên.}
+\label{fig:test-differences}
+\end{figure}
+
+\subsubsection{Diễn biến trên tập validation}
+Hình~\ref{fig:loss} theo dõi kết quả validation của cả bốn mô hình theo số bước cập nhật. Ở mốc chung \(41\,577\) bước, KRB vẫn cho Top-1 cao hơn trong cả hai cặp và FX vẫn cho WDL accuracy cao hơn trong cả hai cặp. Chênh lệch nhỏ về Top-1 khi thay đổi biểu diễn cần được đọc cùng khác biệt về số bước cập nhật và việc thực nghiệm chỉ dùng một seed. Các tệp \texttt{test.json} và \texttt{metrics.json} nằm trong các thư mục ở Phụ lục~\ref{app:reproduce}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/validation-m1-m4.pdf}
+\caption{Validation loss và Policy Top-1 theo số bước cập nhật của bốn mô hình trên KingBase 200k.}
+\label{fig:loss}
+\end{figure}
+
+\subsection{Sức cờ trong giải đấu}
+\begin{table}[H]
+\centering
+\caption{Elo neo từ giải đối kháng đã lưu của M4-200k và M4-10k.}
+\label{tab:elo}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Tác nhân & Số ván & Elo & Khoảng tin cậy 95\% \\
+\midrule
+M4-200k, MCTS-64 & 180 & \(1644{,}2\) & [1590; 1701] \\
+M4-200k, Policy  & 180 & \(1538{,}1\) & [1481; 1591] \\
+M4-10k, MCTS-64  & 180 & \(1199{,}7\) & [1146; 1247] \\
+M4-10k, Policy   & 180 & \(1104{,}5\) & [1038; 1163] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các mốc Elo ở Bảng~\ref{tab:elo} lấy từ giải đã lưu. Trên cùng checkpoint M4-200k, MCTS-64 cao hơn policy khoảng 106 điểm Elo neo. Chênh lệch này tổng hợp kết quả qua các đối thủ trong giải. Trong 30 ván hai tác nhân gặp trực tiếp, MCTS-64 thắng 10, hòa 15 và thua 5, đạt \pct{58,3} tổng điểm. Khoảng tin cậy pentanomial 95\% của chênh lệch Elo trực tiếp vẫn chứa 0. Hai phép so sánh mô tả các tập ván khác nhau. Kết quả mô tả tác động của tìm kiếm trên M4. Sức cờ của M1, M2 và M3 cần được đánh giá bằng đối kháng trước khi xếp hạng bốn mô hình theo Elo.
+
+\subsection{Đánh giá thế Tượng khác màu}
+Bộ chẩn đoán từ Bảng~11 của Czech và cộng sự gồm 15 thế hòa và 5 thế phân thắng bại~\citep{czech2024}. Nhóm chạy cả bốn checkpoint 200k trên cùng 20 thế FEN. Ở nhóm hòa, nhóm đo số lần hòa là lớp có xác suất cao nhất và trung bình \(|v|\). Ở nhóm phân thắng bại, nhóm đếm số thế có dấu của \(v\) phù hợp với kết quả lý thuyết.
+
+\begin{table}[H]
+\centering\small
+\caption{Đánh giá bốn checkpoint KingBase 200k trên 20 thế Tượng khác màu.}
+\label{tab:ocb}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Mô hình & Chọn đúng lớp hòa & Trung bình \(|v|\) ở thế hòa & Đúng dấu \(v\) ở thế phân thắng bại \\
+\midrule
+M1 & 6/15 & \(0{,}5750\) & 2/5 \\
+M2 & 4/15 & \(0{,}6907\) & 5/5 \\
+M3 & 7/15 & \(0{,}5301\) & 1/5 \\
+M4 & 4/15 & \(0{,}6339\) & 5/5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+M2 và M4 xác định đúng bên thắng ở cả năm thế phân thắng bại. M3 nhận ra nhiều thế hòa nhất trong bộ này, với \(7/15\) thế. Ở thế số 6, lượt Trắng, kết quả lý thuyết là hòa, còn M4 dự đoán \pct{94,71} thua và \pct{5,21} hòa. Kết quả trên tập test KingBase và kết quả ở bộ tàn cuộc này đo hai khả năng khác nhau. Bộ 20 thế chủ yếu giúp nhận diện các trường hợp mô hình dự đoán lệch mạnh về một phía.
+
+\subsection{Độ trễ và thông lượng theo kiến trúc}
+\begin{table}[H]
+\centering\small
+\caption{Kích thước checkpoint và tốc độ forward FP32 trên CPU Intel Core i7-1355U, một luồng.}
+\label{tab:latency-cpu}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Mô hình & \texttt{best.pt} (MiB) & p50 batch 1 (ms) & p95 batch 1 (ms) & Batch 16 (thế/s) \\
+\midrule
+M1 & \(12{,}32\) & \(2{,}02\) & \(2{,}66\) & \(252{,}5\) \\
+M2 & \(11{,}71\) & \(1{,}93\) & \(2{,}56\) & \(270{,}1\) \\
+M3 & \(12{,}56\) & \(2{,}15\) & \(3{,}01\) & \(258{,}4\) \\
+M4 & \(11{,}95\) & \(2{,}04\) & \(3{,}72\) & \(249{,}9\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trên CPU, độ trễ p50 khi forward một thế nằm trong khoảng \(1{,}93\)--\(2{,}15\) ms. M2 có p50 thấp nhất và thông lượng batch 16 cao nhất trong lần đo này. M4 có p50 gần M1 và p95 cao hơn. Độ trễ này chỉ tính forward trên tensor đã mã hóa. Dung lượng \texttt{best.pt} tính cả trạng thái huấn luyện lưu cùng với trọng số.
+
+\begin{table}[H]
+\centering\small
+\caption{Số tham số, FLOPs ước tính, độ trễ p50 và thông lượng forward FP32 trên GTX 1050.}
+\label{tab:latency}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Mô hình & Tham số & FLOPs ước tính (triệu) & p50 batch 1 (ms) & Batch 64 (thế/s) \\
+\midrule
+M1 & \(1\,058\,589\) & \(113{,}33\) & \(6{,}23\) & \(3\,554\) \\
+M2 & \(1\,005\,885\) & \(106{,}59\) & \(7{,}00\) & \(3\,616\) \\
+M3 & \(1\,058\,589\) & \(120{,}41\) & \(6{,}22\) & \(3\,036\) \\
+M4 & \(1\,005\,885\) & \(113{,}66\) & \(6{,}29\) & \(3\,026\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Giảm số plane từ 112 xuống 51 làm stem giảm \((112-51)\cdot96\cdot3\cdot3=52\,704\) trọng số. Trong cặp M2–M4, biểu diễn FX và số tham số được giữ nguyên. Chi phí của M4 cao hơn khoảng 7,07 triệu FLOPs theo bộ đếm toán tử vì cửa sổ KRB \(5\times5\) chạy qua tích chập dày. Ở batch size 64, M4 xử lý ít hơn M2 khoảng \pct{16,3} số thế mỗi giây trên GTX 1050. Ở batch size 1, p50 của M4 lại thấp hơn M2 trong lần đo này. Do đó, mức giảm thông lượng theo batch chưa đủ để suy ra độ trễ xử lý một thế, và FLOPs ước tính không thay được phép đo theo từng chế độ chạy.
+
+Hình~\ref{fig:gpu-tradeoffs} đặt chất lượng dự đoán bên cạnh số FLOPs ước tính và thông lượng GPU để thấy sự đánh đổi ở từng cấu hình.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/danh-doi-gpu.pdf}
+\caption{Chất lượng dự đoán trên tập test KingBase 200k theo chi phí tính toán và thông lượng forward FP32 trên GTX 1050 ở batch size 64.}
+\label{fig:gpu-tradeoffs}
+\end{figure}
+
+\subsection{Độ trễ chọn nước và lượng tử hóa}
+Trong benchmark chọn nước với M4-200k, policy mất trung bình \(11{,}7\) ms trên GPU và \(17{,}9\) ms trên CPU. MCTS-64 lần lượt mất \(151{,}7\) và \(1171{,}8\) ms mỗi nước. MCTS gộp 16 nút lá trên GPU và một nút trên CPU, nên chênh lệch giữa hai phép đo phản ánh đồng thời phần cứng và cách gộp nút. Việc chọn nước qua MCTS có chi phí lớn hơn một lần forward vì cần đánh giá nhiều thế.
+
+Phép đo ONNX dùng 1\,000 thế test của M4-200k và một luồng CPU. So với ONNX FP32, bản INT8 hybrid giảm kích thước từ \(4{,}236\) MB xuống \(1{,}998\) MB và thời gian forward batch size 1 từ \(1{,}787\) ms xuống \(0{,}967\) ms. Top-1 giảm từ \pct{49,0} xuống \pct{48,7}, tương đương \(0{,}3\) điểm phần trăm. Dù vậy, hai bản chỉ cùng chọn nước đứng đầu ở \pct{90,8} số thế. Mức chênh nhỏ về Top-1 chưa bảo đảm hai engine chơi giống nhau. Elo trong báo cáo được đo với tác nhân PyTorch, còn INT8 được đánh giá trên các thế tĩnh.
+

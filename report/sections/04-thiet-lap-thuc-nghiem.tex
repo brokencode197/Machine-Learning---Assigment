@@ -1,0 +1,65 @@
+% !TeX root = ../bao-cao-chessnet.tex
+\section{Thiết lập thực nghiệm}
+\subsection{Các cấu hình đối chứng}
+\begin{table}[H]
+\centering
+\caption{Cấu hình từng mô hình ChessNet theo các tệp YAML.}
+\label{tab:factorial}
+\begin{tabular}{@{}l l l r r l l@{}}
+\toprule
+Mô hình & Biểu diễn (plane) & Backbone & Số khối & Kênh & Kernel & Đầu giá trị \\
+\midrule
+M1 & Lc0 (112) & MobileNet & 6 & 96 & Chuẩn \(3\times3\) & WDLP \\
+M2 & FX v2 (51) & MobileNet & 6 & 96 & Chuẩn \(3\times3\) & WDLP \\
+M3 & Lc0 (112) & MobileNet & 6 & 96 & KRB \(5\times5\) & WDLP \\
+M4 & FX v2 (51) & MobileNet & 6 & 96 & KRB \(5\times5\) & WDLP \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cả bốn cấu hình dùng hệ số mở rộng 6. Nhóm lấy M1 làm đường cơ sở và so sánh theo cặp để quan sát ảnh hưởng của từng lựa chọn. Thay biểu diễn từ Lc0 sang FX tương ứng với M2--M1 và M4--M3. Thay kernel chuẩn bằng KRB tương ứng với M3--M1 và M4--M2. Với chỉ số \(S\), chênh lệch giữa hai mức thay đổi do FX là \((S_{\mathrm{M4}}-S_{\mathrm{M3}})-(S_{\mathrm{M2}}-S_{\mathrm{M1}})\). Cả bốn cấu hình dùng WDLP.
+
+\subsection{Hàm mục tiêu, tối ưu và chọn mô hình}
+Hàm mục tiêu gồm cross-entropy cho nước đi, cross-entropy cho lớp WDL và sai số bình phương cho số nửa nước. Gọi \(p_\theta\) là policy sau legal mask, \(q_\theta\) là phân phối WDL, \(t=\min(r,200)/100\) là nhãn đã chuẩn hóa và \(\hat t\) là dự đoán tương ứng. Loss trên một mẫu là
+\[
+ \mathcal{L}
+ =-0{,}988\log p_\theta(a^\star\mid s)
+  -0{,}010\log q_\theta(y\mid s)
+  +0{,}002(\hat t-t)^2 .
+\]
+Training loss của mỗi mini-batch là trung bình trên các mẫu. Chỉ số Value MSE được tính riêng trên \(v\) để đánh giá sai số của điểm giá trị vô hướng.
+
+Script huấn luyện giảm learning rate theo validation loss và lưu \texttt{best.pt} tại lần kiểm định có loss thấp nhất. Cả bốn lần chạy dùng batch size 2048, seed 42, AMP BF16, learning rate ban đầu \(10^{-3}\), weight decay \(10^{-4}\) và cùng hệ số loss. Số lần validation mỗi epoch được đặt là 5. Bảng~\ref{tab:training-protocol} ghi bước cập nhật của checkpoint được chọn và bước cuối trong log. M2 kết thúc sớm hơn ba lần chạy còn lại \(4\,303\) bước. Các kết quả test vì thế so sánh checkpoint có validation loss thấp nhất của từng lần chạy.
+
+\begin{table}[H]
+\centering\small
+\caption{Checkpoint được chọn theo validation loss trên KingBase 200k.}
+\label{tab:training-protocol}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Mô hình & Bước của \texttt{best.pt} & Bước cuối trong log & Validation loss thấp nhất \\
+\midrule
+M1 & \(45\,880\) & \(50\,183\) & \(1{,}5532\) \\
+M2 & \(41\,577\) & \(45\,880\) & \(1{,}5668\) \\
+M3 & \(45\,880\) & \(50\,183\) & \(1{,}4989\) \\
+M4 & \(45\,880\) & \(50\,183\) & \(1{,}5056\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Phương pháp đánh giá}
+\subsubsection{Dự đoán trên tập kiểm tra}
+Top-1 và Top-5 là tỷ lệ mẫu mà nước đi trong PGN đứng đầu hoặc nằm trong năm nước được policy xếp hạng cao nhất. WDL accuracy tính tỷ lệ dự đoán đúng lớp kết quả cuối ván. Value MSE đo sai số bình phương giữa \(v\) và nhãn \(-1,0,1\), nên phản ánh cả hướng và độ lớn của điểm giá trị. Plies MAE tính sai số tuyệt đối theo đơn vị nửa nước so với nhãn đã chặn.
+
+Hai mốc tham chiếu trên KingBase 200k là chọn đều trong các nước hợp lệ và luôn dự đoán lớp phổ biến nhất của train. Với \(K_i=|A(s_i)|\), kỳ vọng Top-1 khi chọn đều là \(N^{-1}\sum_i K_i^{-1}\), còn Top-5 là \(N^{-1}\sum_i\min(5/K_i,1)\). Trên \(814\,436\) thế test, hai kỳ vọng lần lượt là \pct{4,98} và \pct{21,15}. Dự đoán hòa ở mọi thế đạt WDL accuracy \pct{37,19}.
+
+\subsubsection{Đối kháng theo cặp khai cuộc}
+Giải đã lưu đánh giá M4-200k và M4-10k ở hai chế độ Policy và MCTS-64, với tổng cộng 540 ván, ghép thành 270 cặp đổi màu. Mỗi cuộc đối đầu dùng 15 khai cuộc với hai ván đổi bên trên mỗi khai cuộc. Hai chế độ chọn nước được mô tả ở Mục~\ref{sec:application}. Tác nhân MCTS dùng PUCT với \(c_{\mathrm{puct}}=1{,}5\), 64 mô phỏng mỗi nước và giá trị \(v\) từ WDL tại nút lá. Khi lan truyền giá trị qua các lượt xen kẽ, thuật toán đổi dấu để giữ đúng góc nhìn của bên đi.
+
+Ba tác nhân Stockfish~19 dùng \texttt{UCI\_Elo} 1320, 1500 và 1700, với ngân sách 30~ms mỗi nước. Ván chạm giới hạn 200 nửa nước sau khai cuộc được xử hòa. Mô hình Bradley--Terry ước lượng Elo tương đối với ba mốc Stockfish được giữ cố định. Khoảng tin cậy 95\% lấy từ 2\,000 lần bootstrap, lấy mẫu lại theo cặp đổi màu trong mỗi cuộc đối đầu.
+
+\subsubsection{Đo độ trễ và thông lượng}
+Phép đo CPU nạp cả bốn checkpoint KingBase 200k và chạy forward FP32 trên một luồng Intel Core i7-1355U với PyTorch~2.16.0. Đầu vào là tensor ngẫu nhiên đúng kích thước, được tạo trước khi đo, với batch size 1 và 16. Với mỗi kích thước batch, nhóm chạy bốn vòng và luân phiên thứ tự mô hình. Mỗi lượt có 10 lần warm-up và 30 lần đo. Độ trễ p50 và p95 lấy trên 120 lần đo, còn thông lượng là số thế mỗi batch chia cho thời gian forward trung bình.
+
+Phép đo GPU đã lưu dùng NVIDIA GeForce GTX 1050 và PyTorch~2.6, với warm-up và đồng bộ CUDA. M1--M3 được khởi tạo từ cấu hình tương ứng và M4 nạp checkpoint M4-200k. Bảng~\ref{tab:latency} giữ các kết quả FP32 ở batch size 1 và 64 để so sánh chi phí thực thi trên GPU.
+

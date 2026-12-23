@@ -1,0 +1,8 @@
+name: m3
+version: lc0
+head: wdlp
+backbone: mobilenet
+kernel: krb
+channels: 96
+blocks: 6
+expansion: 6
