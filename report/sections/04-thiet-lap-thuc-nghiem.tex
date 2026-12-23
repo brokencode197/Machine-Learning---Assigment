@@ -115,19 +115,23 @@ hàm mất mát trên các mẫu trong batch.
 
 \subsubsection{Hyperparameter và phương pháp tối ưu}
 
-Cả bốn cấu hình dùng chung bộ KingBase 200k và các siêu tham số
-trong Bảng~\ref{tab:training-hyperparameters}. Log ghi nhận M2 có
-ít hơn \(4\,303\) bước cập nhật so với mỗi cấu hình còn lại.
+Cả bốn cấu hình đều được huấn luyện trên GPU NVIDIA L4 của Google Colab
+với thời gian huấn luyện trung bình khoảng \(4{,}5\) giờ cho mỗi mô hình,
+dùng chung bộ KingBase 200k và các siêu tham số trong
+Bảng~\ref{tab:training-hyperparameters}. Log ghi nhận M2 có ít hơn
+\(4\,303\) bước cập nhật so với mỗi cấu hình còn lại.
 
 \begin{table}[H]
 \centering
 \renewcommand{\arraystretch}{1.15}
-\caption{Các hyperparameter sử dụng trong quá trình huấn luyện.}
+\caption{Các hyperparameter và môi trường huấn luyện.}
 \label{tab:training-hyperparameters}
 \begin{tabular}{@{}l l@{}}
 \toprule
-Siêu tham số & Giá trị \\
+Siêu tham số / Thiết lập & Giá trị \\
 \midrule
+Phần cứng huấn luyện               & GPU NVIDIA L4 (Google Colab) \\
+Thời gian huấn luyện trung bình    & \(\approx 4{,}5\) giờ / mô hình \\
 Batch size                         & 2\,048 \\
 Bộ tối ưu                          & AdamW \\
 Initial learning rate              & \(10^{-3}\) \\
