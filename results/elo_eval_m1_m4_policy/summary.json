@@ -1,0 +1,1944 @@
+{
+  "metadata": {
+    "total_games": 432,
+    "total_pairs": 216,
+    "n_openings": 12,
+    "mcts_sims": 64,
+    "c_puct": 1.5,
+    "leaf_batch_size": 16,
+    "max_plies": 200,
+    "device": "cuda",
+    "gpu_name": "NVIDIA GeForce GTX 1050",
+    "fp16_eval": false,
+    "stockfish_name": "Stockfish 19",
+    "stockfish_elos": [
+      1320,
+      1500,
+      1700
+    ],
+    "stockfish_movetime_ms": 30,
+    "bootstrap_replicates": 2000,
+    "elapsed_sec": 797.04
+  },
+  "anchored_ratings": [
+    {
+      "player": "Stockfish-1700",
+      "elo": 1700.0,
+      "ci95_low": 1700.0,
+      "ci95_high": 1700.0,
+      "error_margin": 0.0,
+      "games": 96,
+      "score_rate": 0.7083333333333334,
+      "is_anchor": true
+    },
+    {
+      "player": "M3 (Policy)",
+      "elo": 1600.8006538790712,
+      "ci95_low": 1549.9885285929822,
+      "ci95_high": 1650.413586190379,
+      "error_margin": 50.21252879869837,
+      "games": 144,
+      "score_rate": 0.6145833333333334,
+      "is_anchor": false
+    },
+    {
+      "player": "M4 (Policy)",
+      "elo": 1600.8006538790712,
+      "ci95_low": 1551.6734168579064,
+      "ci95_high": 1651.0923188522936,
+      "error_margin": 49.709450997193585,
+      "games": 144,
+      "score_rate": 0.6145833333333334,
+      "is_anchor": false
+    },
+    {
+      "player": "Stockfish-1500",
+      "elo": 1500.0,
+      "ci95_low": 1500.0,
+      "ci95_high": 1500.0,
+      "error_margin": 0.0,
+      "games": 96,
+      "score_rate": 0.4739583333333333,
+      "is_anchor": true
+    },
+    {
+      "player": "M1 (Policy)",
+      "elo": 1490.613254883821,
+      "ci95_low": 1442.6248585561564,
+      "ci95_high": 1541.7539214313642,
+      "error_margin": 49.56453143760393,
+      "games": 144,
+      "score_rate": 0.4479166666666667,
+      "is_anchor": false
+    },
+    {
+      "player": "M2 (Policy)",
+      "elo": 1455.8113780825643,
+      "ci95_low": 1405.8098819907907,
+      "ci95_high": 1506.2971664121176,
+      "error_margin": 50.24364221066344,
+      "games": 144,
+      "score_rate": 0.3958333333333333,
+      "is_anchor": false
+    },
+    {
+      "player": "Stockfish-1320",
+      "elo": 1320.0,
+      "ci95_low": 1320.0,
+      "ci95_high": 1320.0,
+      "error_margin": 0.0,
+      "games": 96,
+      "score_rate": 0.20833333333333334,
+      "is_anchor": true
+    }
+  ],
+  "relative_ratings": [
+    {
+      "player": "Stockfish-1700",
+      "elo": 240.70744349936152,
+      "ci95_low": 165.125368240869,
+      "ci95_high": 316.8568587737199,
+      "error_margin": 75.86574526642546,
+      "games": 96,
+      "score_rate": 0.7083333333333334,
+      "is_anchor": false
+    },
+    {
+      "player": "M3 (Policy)",
+      "elo": 145.65938178809296,
+      "ci95_low": 82.81882608350726,
+      "ci95_high": 212.86258434719764,
+      "error_margin": 65.0218791318452,
+      "games": 144,
+      "score_rate": 0.6145833333333334,
+      "is_anchor": false
+    },
+    {
+      "player": "M4 (Policy)",
+      "elo": 145.65938178809296,
+      "ci95_low": 87.53143666422262,
+      "ci95_high": 211.14492087906478,
+      "error_margin": 61.80674210742108,
+      "games": 144,
+      "score_rate": 0.6145833333333334,
+      "is_anchor": false
+    },
+    {
+      "player": "Stockfish-1500",
+      "elo": 62.84889787180822,
+      "ci95_low": 2.135992123641201,
+      "ci95_high": 128.18028185396733,
+      "error_margin": 63.022144865163064,
+      "games": 96,
+      "score_rate": 0.4739583333333333,
+      "is_anchor": false
+    },
+    {
+      "player": "M1 (Policy)",
+      "elo": 34.92012830144324,
+      "ci95_low": -26.565056542846282,
+      "ci95_high": 97.66857238355867,
+      "error_margin": 62.11681446320247,
+      "games": 144,
+      "score_rate": 0.4479166666666667,
+      "is_anchor": false
+    },
+    {
+      "player": "M2 (Policy)",
+      "elo": 0.0,
+      "ci95_low": 0.0,
+      "ci95_high": 0.0,
+      "error_margin": 0.0,
+      "games": 144,
+      "score_rate": 0.3958333333333333,
+      "is_anchor": true
+    },
+    {
+      "player": "Stockfish-1320",
+      "elo": -157.36954770946127,
+      "ci95_low": -240.95297908422614,
+      "ci95_high": -88.91357097149097,
+      "error_margin": 76.01970405636759,
+      "games": 96,
+      "score_rate": 0.20833333333333334,
+      "is_anchor": false
+    }
+  ],
+  "pairwise_pentanomial": [
+    {
+      "player_a": "M1 (Policy)",
+      "player_b": "M2 (Policy)",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 8,
+      "draws": 11,
+      "losses_a": 5,
+      "pentanomial": [
+        1,
+        2,
+        4,
+        3,
+        2
+      ],
+      "score_rate": 0.5625,
+      "elo_diff": 43.65778777002724,
+      "elo_ci95_low": -77.2830892943861,
+      "elo_ci95_high": 176.700150092119,
+      "elo_error_margin": 126.99161969325255,
+      "los": 0.7619302257834826
+    },
+    {
+      "player_a": "M1 (Policy)",
+      "player_b": "M3 (Policy)",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 3,
+      "draws": 8,
+      "losses_a": 13,
+      "pentanomial": [
+        5,
+        2,
+        3,
+        2,
+        0
+      ],
+      "score_rate": 0.2916666666666667,
+      "elo_diff": -154.14035254560682,
+      "elo_ci95_low": -341.4632628987742,
+      "elo_ci95_high": -27.523415217095398,
+      "elo_error_margin": 156.96992384083939,
+      "los": 0.007783818785788987
+    },
+    {
+      "player_a": "M1 (Policy)",
+      "player_b": "M4 (Policy)",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 5,
+      "draws": 8,
+      "losses_a": 11,
+      "pentanomial": [
+        1,
+        6,
+        4,
+        0,
+        1
+      ],
+      "score_rate": 0.375,
+      "elo_diff": -88.73949984654253,
+      "elo_ci95_low": -206.43985220153448,
+      "elo_ci95_high": 11.433517188953623,
+      "elo_error_margin": 108.93668469524405,
+      "los": 0.041632258331775196
+    },
+    {
+      "player_a": "M2 (Policy)",
+      "player_b": "M3 (Policy)",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 4,
+      "draws": 10,
+      "losses_a": 10,
+      "pentanomial": [
+        2,
+        5,
+        2,
+        3,
+        0
+      ],
+      "score_rate": 0.375,
+      "elo_diff": -88.73949984654253,
+      "elo_ci95_low": -218.62650446625338,
+      "elo_ci95_high": 20.01384562616007,
+      "elo_error_margin": 119.32017504620673,
+      "los": 0.05555149712098062
+    },
+    {
+      "player_a": "M2 (Policy)",
+      "player_b": "M4 (Policy)",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 2,
+      "draws": 12,
+      "losses_a": 10,
+      "pentanomial": [
+        2,
+        5,
+        4,
+        1,
+        0
+      ],
+      "score_rate": 0.3333333333333333,
+      "elo_diff": -120.41199826559247,
+      "elo_ci95_low": -232.49649867756176,
+      "elo_ci95_high": -28.63333422166725,
+      "elo_error_margin": 101.93158222794726,
+      "los": 0.004637140001348017
+    },
+    {
+      "player_a": "M3 (Policy)",
+      "player_b": "M4 (Policy)",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 6,
+      "draws": 11,
+      "losses_a": 7,
+      "pentanomial": [
+        1,
+        4,
+        3,
+        3,
+        1
+      ],
+      "score_rate": 0.47916666666666663,
+      "elo_diff": -14.484869061777882,
+      "elo_ci95_low": -135.394855994015,
+      "elo_ci95_high": 102.8858046622539,
+      "elo_error_margin": 119.14033032813444,
+      "los": 0.4021073694312161
+    },
+    {
+      "player_a": "M1 (Policy)",
+      "player_b": "Stockfish-1320",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 18,
+      "draws": 3,
+      "losses_a": 3,
+      "pentanomial": [
+        0,
+        0,
+        3,
+        3,
+        6
+      ],
+      "score_rate": 0.8125,
+      "elo_diff": 254.72883903486968,
+      "elo_ci95_low": 138.99678687559145,
+      "elo_ci95_high": 463.1528676879485,
+      "elo_error_margin": 162.07804040617853,
+      "los": 0.9999997133484282
+    },
+    {
+      "player_a": "M1 (Policy)",
+      "player_b": "Stockfish-1500",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 8,
+      "draws": 7,
+      "losses_a": 9,
+      "pentanomial": [
+        2,
+        3,
+        2,
+        4,
+        1
+      ],
+      "score_rate": 0.47916666666666663,
+      "elo_diff": -14.484869061777882,
+      "elo_ci95_low": -152.4546955550926,
+      "elo_ci95_high": 118.84405346730131,
+      "elo_error_margin": 135.64937451119695,
+      "los": 0.4128841304959775
+    },
+    {
+      "player_a": "M1 (Policy)",
+      "player_b": "Stockfish-1700",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 1,
+      "draws": 6,
+      "losses_a": 17,
+      "pentanomial": [
+        5,
+        6,
+        1,
+        0,
+        0
+      ],
+      "score_rate": 0.16666666666666666,
+      "elo_diff": -279.58800173440756,
+      "elo_ci95_low": -437.59754489649237,
+      "elo_ci95_high": -182.790810737633,
+      "elo_error_margin": 127.40336707942969,
+      "los": 6.645795025406187e-13
+    },
+    {
+      "player_a": "M2 (Policy)",
+      "player_b": "Stockfish-1320",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 14,
+      "draws": 4,
+      "losses_a": 6,
+      "pentanomial": [
+        0,
+        1,
+        5,
+        3,
+        3
+      ],
+      "score_rate": 0.6666666666666666,
+      "elo_diff": 120.41199826559247,
+      "elo_ci95_low": 19.04329385323904,
+      "elo_ci95_high": 247.36360354200514,
+      "elo_error_margin": 114.16015484438304,
+      "los": 0.9904917631638497
+    },
+    {
+      "player_a": "M2 (Policy)",
+      "player_b": "Stockfish-1500",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 6,
+      "draws": 7,
+      "losses_a": 11,
+      "pentanomial": [
+        1,
+        4,
+        6,
+        1,
+        0
+      ],
+      "score_rate": 0.3958333333333333,
+      "elo_diff": -73.45775877845088,
+      "elo_ci95_low": -160.91959436316475,
+      "elo_ci95_high": 5.556884611644189,
+      "elo_error_margin": 83.23823948740447,
+      "los": 0.03436166368189103
+    },
+    {
+      "player_a": "M2 (Policy)",
+      "player_b": "Stockfish-1700",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 3,
+      "draws": 2,
+      "losses_a": 19,
+      "pentanomial": [
+        8,
+        2,
+        1,
+        0,
+        1
+      ],
+      "score_rate": 0.16666666666666666,
+      "elo_diff": -279.58800173440756,
+      "elo_ci95_low": -1599.9826273520769,
+      "elo_ci95_high": -114.62453217773651,
+      "elo_error_margin": 742.6790475871702,
+      "los": 8.75984051929013e-05
+    },
+    {
+      "player_a": "M3 (Policy)",
+      "player_b": "Stockfish-1320",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 19,
+      "draws": 3,
+      "losses_a": 2,
+      "pentanomial": [
+        0,
+        1,
+        1,
+        2,
+        8
+      ],
+      "score_rate": 0.8541666666666666,
+      "elo_diff": 307.0743266821913,
+      "elo_ci95_low": 158.29980687446144,
+      "elo_ci95_high": 922.2889057465727,
+      "elo_error_margin": 381.99454943605565,
+      "los": 0.9999995807201423
+    },
+    {
+      "player_a": "M3 (Policy)",
+      "player_b": "Stockfish-1500",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 8,
+      "draws": 10,
+      "losses_a": 6,
+      "pentanomial": [
+        1,
+        1,
+        6,
+        3,
+        1
+      ],
+      "score_rate": 0.5416666666666666,
+      "elo_diff": 29.02026685944467,
+      "elo_ci95_low": -73.3401960747821,
+      "elo_ci95_high": 136.8382188589466,
+      "elo_error_margin": 105.08920746686434,
+      "los": 0.712468934913025
+    },
+    {
+      "player_a": "M3 (Policy)",
+      "player_b": "Stockfish-1700",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 8,
+      "draws": 7,
+      "losses_a": 9,
+      "pentanomial": [
+        1,
+        2,
+        6,
+        3,
+        0
+      ],
+      "score_rate": 0.4791666666666667,
+      "elo_diff": -14.484869061777882,
+      "elo_ci95_low": -106.1533509465649,
+      "elo_ci95_high": 75.16729560219544,
+      "elo_error_margin": 90.66032327438018,
+      "los": 0.37424531655822313
+    },
+    {
+      "player_a": "M4 (Policy)",
+      "player_b": "Stockfish-1320",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 18,
+      "draws": 4,
+      "losses_a": 2,
+      "pentanomial": [
+        0,
+        0,
+        2,
+        4,
+        6
+      ],
+      "score_rate": 0.8333333333333334,
+      "elo_diff": 279.58800173440756,
+      "elo_ci95_low": 166.85085758733422,
+      "elo_ci95_high": 488.9165329814504,
+      "elo_error_margin": 161.03283769705808,
+      "los": 0.9999999985123822
+    },
+    {
+      "player_a": "M4 (Policy)",
+      "player_b": "Stockfish-1500",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 14,
+      "draws": 5,
+      "losses_a": 5,
+      "pentanomial": [
+        1,
+        0,
+        4,
+        3,
+        4
+      ],
+      "score_rate": 0.6875,
+      "elo_diff": 136.96907232888248,
+      "elo_ci95_low": 10.829209333654358,
+      "elo_ci95_high": 314.5135718565142,
+      "elo_error_margin": 151.84218126142991,
+      "los": 0.9837244106555266
+    },
+    {
+      "player_a": "M4 (Policy)",
+      "player_b": "Stockfish-1700",
+      "pairs": 12,
+      "games": 24,
+      "wins_a": 4,
+      "draws": 9,
+      "losses_a": 11,
+      "pentanomial": [
+        2,
+        5,
+        3,
+        2,
+        0
+      ],
+      "score_rate": 0.3541666666666667,
+      "elo_diff": -104.36510898239948,
+      "elo_ci95_low": -226.77364129148657,
+      "elo_ci95_high": -3.4202134924570813,
+      "elo_error_margin": 111.67671389951474,
+      "los": 0.021258497688209976
+    }
+  ],
+  "ocb_endgames": [
+    {
+      "model_name": "M1",
+      "mean_abs_draws": 0.5749978798131148,
+      "mean_abs_wins": 0.4913851097226143,
+      "win_sign_accuracy": 0.4,
+      "positions": [
+        {
+          "index": 1,
+          "fen": "8/2k1b3/2P5/3KP2B/8/8/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.025395557284355164,
+          "abs_value": 0.025395557284355164,
+          "wdl_probs": [
+            0.029713928699493408,
+            0.9659676551818848,
+            0.004318370949476957
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 2,
+          "fen": "8/3k4/8/2pK4/8/4b1p1/8/5B2 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.8936789035797119,
+          "abs_value": 0.8936789035797119,
+          "wdl_probs": [
+            0.8953801393508911,
+            0.10291864722967148,
+            0.0017012316966429353
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 3,
+          "fen": "5k2/8/8/7p/1b1p4/8/B7/5K2 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": 0.05033716931939125,
+          "abs_value": 0.05033716931939125,
+          "wdl_probs": [
+            0.03366469964385033,
+            0.8823334574699402,
+            0.08400186896324158
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 4,
+          "fen": "8/2b1k3/8/1B1PP3/3K4/8/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.00809546560049057,
+          "abs_value": 0.00809546560049057,
+          "wdl_probs": [
+            0.027508702129125595,
+            0.9368870854377747,
+            0.035604167729616165
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 5,
+          "fen": "8/2k5/4Bp2/2b1p1p1/4K2p/7P/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -1.5497207641601562e-05,
+          "abs_value": 1.5497207641601562e-05,
+          "wdl_probs": [
+            0.08939294517040253,
+            0.8212296366691589,
+            0.08937744796276093
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 6,
+          "fen": "8/8/8/5B2/1p3b2/2k1p3/8/5K2 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.9334074854850769,
+          "abs_value": 0.9334074854850769,
+          "wdl_probs": [
+            0.9336115121841431,
+            0.06618447601795197,
+            0.00020402687368914485
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 7,
+          "fen": "8/3k4/p2P4/2P4p/2bB4/P6P/5K2/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.7323155999183655,
+          "abs_value": 0.7323155999183655,
+          "wdl_probs": [
+            0.7396694421768188,
+            0.2529767155647278,
+            0.007353824097663164
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 8,
+          "fen": "7b/4k2P/6K1/2p2P2/7P/1B6/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.977130651473999,
+          "abs_value": 0.977130651473999,
+          "wdl_probs": [
+            0.9774052500724792,
+            0.022320138290524483,
+            0.00027462324942462146
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 9,
+          "fen": "4k2b/7P/5PK1/7P/8/1B6/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.17648829519748688,
+          "abs_value": 0.17648829519748688,
+          "wdl_probs": [
+            0.08771027624607086,
+            0.6480911374092102,
+            0.26419857144355774
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 10,
+          "fen": "8/5pK1/4k3/6B1/5PbP/6P1/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.9500840306282043,
+          "abs_value": 0.9500840306282043,
+          "wdl_probs": [
+            0.9501741528511047,
+            0.04973575845360756,
+            9.01009698281996e-05
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 11,
+          "fen": "2r3k1/5ppp/p7/5q2/3P4/b2B2P1/P1R2P1P/5QK1 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.9947868585586548,
+          "abs_value": 0.9947868585586548,
+          "wdl_probs": [
+            0.9948564767837524,
+            0.005073885899037123,
+            6.964119529584423e-05
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 12,
+          "fen": "5k2/5pp1/p6p/5B2/3P4/6P1/P3KP1P/2b5 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.9531943798065186,
+          "abs_value": 0.9531943798065186,
+          "wdl_probs": [
+            0.9536409378051758,
+            0.04591251164674759,
+            0.00044657924445346
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 13,
+          "fen": "3b4/p4B1p/8/6k1/6P1/8/1P3PK1/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.7895516753196716,
+          "abs_value": 0.7895516753196716,
+          "wdl_probs": [
+            0.7923077344894409,
+            0.2049361765384674,
+            0.0027560328599065542
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 14,
+          "fen": "6B1/4b3/7p/3Pk2P/6PP/7K/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.16824552416801453,
+          "abs_value": 0.16824552416801453,
+          "wdl_probs": [
+            0.2639787495136261,
+            0.6402879953384399,
+            0.09573321789503098
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 15,
+          "fen": "8/8/8/7p/2p5/5K1k/2Bb4/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.9722411036491394,
+          "abs_value": 0.9722411036491394,
+          "wdl_probs": [
+            0.9722974300384521,
+            0.027646224945783615,
+            5.6330023653572425e-05
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 16,
+          "fen": "3R4/4BK1k/r5p1/2P2bP1/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": -0.8712767958641052,
+          "abs_value": 0.8712767958641052,
+          "wdl_probs": [
+            0.8730663061141968,
+            0.12514415383338928,
+            0.0017895159544423223
+          ],
+          "expected_sign": 1,
+          "sign_correct": false
+        },
+        {
+          "index": 17,
+          "fen": "8/2k1b3/2P5/3K1P1B/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": -0.035250745713710785,
+          "abs_value": 0.035250745713710785,
+          "wdl_probs": [
+            0.04381832480430603,
+            0.9476141333580017,
+            0.008567579090595245
+          ],
+          "expected_sign": 1,
+          "sign_correct": false
+        },
+        {
+          "index": 18,
+          "fen": "3k1b2/8/3PP3/1B1K4/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": 0.08486707508563995,
+          "abs_value": 0.08486707508563995,
+          "wdl_probs": [
+            0.009793395176529884,
+            0.8955461978912354,
+            0.09466046839952469
+          ],
+          "expected_sign": 1,
+          "sign_correct": true
+        },
+        {
+          "index": 19,
+          "fen": "8/2k5/2P1K3/6p1/5p2/2b2B1P/6P1/8 b - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "black",
+          "value": -0.9056569933891296,
+          "abs_value": 0.9056569933891296,
+          "wdl_probs": [
+            0.909932017326355,
+            0.08579292893409729,
+            0.004275010898709297
+          ],
+          "expected_sign": -1,
+          "sign_correct": true
+        },
+        {
+          "index": 20,
+          "fen": "8/8/4b1p1/2Bp3p/5P1P/1pK1Pk2/8/8 b - - 0 56",
+          "ground_truth": "BLACK WIN",
+          "side_to_move": "black",
+          "value": -0.5598739385604858,
+          "abs_value": 0.5598739385604858,
+          "wdl_probs": [
+            0.578606367111206,
+            0.40266120433807373,
+            0.018732422962784767
+          ],
+          "expected_sign": 1,
+          "sign_correct": false
+        }
+      ]
+    },
+    {
+      "model_name": "M2",
+      "mean_abs_draws": 0.6907190730174383,
+      "mean_abs_wins": 0.5866932332515716,
+      "win_sign_accuracy": 1.0,
+      "positions": [
+        {
+          "index": 1,
+          "fen": "8/2k1b3/2P5/3KP2B/8/8/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.6520655155181885,
+          "abs_value": 0.6520655155181885,
+          "wdl_probs": [
+            0.0007452756399288774,
+            0.34644389152526855,
+            0.65281081199646
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 2,
+          "fen": "8/3k4/8/2pK4/8/4b1p1/8/5B2 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.395120769739151,
+          "abs_value": 0.395120769739151,
+          "wdl_probs": [
+            0.4026874601840973,
+            0.5897458791732788,
+            0.00756670068949461
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 3,
+          "fen": "5k2/8/8/7p/1b1p4/8/B7/5K2 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": 0.4598608911037445,
+          "abs_value": 0.4598608911037445,
+          "wdl_probs": [
+            0.0015271824086084962,
+            0.5370847582817078,
+            0.46138808131217957
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 4,
+          "fen": "8/2b1k3/8/1B1PP3/3K4/8/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.4388468861579895,
+          "abs_value": 0.4388468861579895,
+          "wdl_probs": [
+            0.0018995258724316955,
+            0.5573539733886719,
+            0.4407464265823364
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 5,
+          "fen": "8/2k5/4Bp2/2b1p1p1/4K2p/7P/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": 0.8156387209892273,
+          "abs_value": 0.8156387209892273,
+          "wdl_probs": [
+            0.0028394851833581924,
+            0.17868223786354065,
+            0.8184782266616821
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 6,
+          "fen": "8/8/8/5B2/1p3b2/2k1p3/8/5K2 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.8563640713691711,
+          "abs_value": 0.8563640713691711,
+          "wdl_probs": [
+            0.8573119640350342,
+            0.1417401283979416,
+            0.0009479022119194269
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 7,
+          "fen": "8/3k4/p2P4/2P4p/2bB4/P6P/5K2/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.8885529041290283,
+          "abs_value": 0.8885529041290283,
+          "wdl_probs": [
+            0.003437525825574994,
+            0.10457201302051544,
+            0.8919904232025146
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 8,
+          "fen": "7b/4k2P/6K1/2p2P2/7P/1B6/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.9511646032333374,
+          "abs_value": 0.9511646032333374,
+          "wdl_probs": [
+            0.9516669511795044,
+            0.04783071205019951,
+            0.0005023502162657678
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 9,
+          "fen": "4k2b/7P/5PK1/7P/8/1B6/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.9603567719459534,
+          "abs_value": 0.9603567719459534,
+          "wdl_probs": [
+            0.00013220496475696564,
+            0.03937876224517822,
+            0.9604889750480652
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 10,
+          "fen": "8/5pK1/4k3/6B1/5PbP/6P1/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.8885757327079773,
+          "abs_value": 0.8885757327079773,
+          "wdl_probs": [
+            0.8900766372680664,
+            0.10842245817184448,
+            0.0015009145718067884
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 11,
+          "fen": "2r3k1/5ppp/p7/5q2/3P4/b2B2P1/P1R2P1P/5QK1 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.5426726341247559,
+          "abs_value": 0.5426726341247559,
+          "wdl_probs": [
+            0.6246352791786194,
+            0.2934020757675171,
+            0.08196263015270233
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 12,
+          "fen": "5k2/5pp1/p6p/5B2/3P4/6P1/P3KP1P/2b5 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.7369139194488525,
+          "abs_value": 0.7369139194488525,
+          "wdl_probs": [
+            0.02384241297841072,
+            0.21540133655071259,
+            0.7607563138008118
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 13,
+          "fen": "3b4/p4B1p/8/6k1/6P1/8/1P3PK1/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.14934934675693512,
+          "abs_value": 0.14934934675693512,
+          "wdl_probs": [
+            0.03365369513630867,
+            0.7833432555198669,
+            0.1830030381679535
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 14,
+          "fen": "6B1/4b3/7p/3Pk2P/6PP/7K/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.8959695100784302,
+          "abs_value": 0.8959695100784302,
+          "wdl_probs": [
+            0.0005104567389935255,
+            0.10300958901643753,
+            0.8964799642562866
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 15,
+          "fen": "8/8/8/7p/2p5/5K1k/2Bb4/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.7293338179588318,
+          "abs_value": 0.7293338179588318,
+          "wdl_probs": [
+            0.7309212684631348,
+            0.26749125123023987,
+            0.00158744677901268
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 16,
+          "fen": "3R4/4BK1k/r5p1/2P2bP1/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": 0.8737686276435852,
+          "abs_value": 0.8737686276435852,
+          "wdl_probs": [
+            0.0023031183518469334,
+            0.12162508815526962,
+            0.8760717511177063
+          ],
+          "expected_sign": 1,
+          "sign_correct": true
+        },
+        {
+          "index": 17,
+          "fen": "8/2k1b3/2P5/3K1P1B/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": 0.6759834289550781,
+          "abs_value": 0.6759834289550781,
+          "wdl_probs": [
+            0.0009712384198792279,
+            0.32207411527633667,
+            0.6769546866416931
+          ],
+          "expected_sign": 1,
+          "sign_correct": true
+        },
+        {
+          "index": 18,
+          "fen": "3k1b2/8/3PP3/1B1K4/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": 0.4462701380252838,
+          "abs_value": 0.4462701380252838,
+          "wdl_probs": [
+            0.00046518209273926914,
+            0.5527995228767395,
+            0.44673532247543335
+          ],
+          "expected_sign": 1,
+          "sign_correct": true
+        },
+        {
+          "index": 19,
+          "fen": "8/2k5/2P1K3/6p1/5p2/2b2B1P/6P1/8 b - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "black",
+          "value": -0.4686013460159302,
+          "abs_value": 0.4686013460159302,
+          "wdl_probs": [
+            0.47247451543807983,
+            0.5236523151397705,
+            0.0038731778040528297
+          ],
+          "expected_sign": -1,
+          "sign_correct": true
+        },
+        {
+          "index": 20,
+          "fen": "8/8/4b1p1/2Bp3p/5P1P/1pK1Pk2/8/8 b - - 0 56",
+          "ground_truth": "BLACK WIN",
+          "side_to_move": "black",
+          "value": 0.46884262561798096,
+          "abs_value": 0.46884262561798096,
+          "wdl_probs": [
+            0.015584486536681652,
+            0.4999883770942688,
+            0.4844271242618561
+          ],
+          "expected_sign": 1,
+          "sign_correct": true
+        }
+      ]
+    },
+    {
+      "model_name": "M3",
+      "mean_abs_draws": 0.5300749858220418,
+      "mean_abs_wins": 0.4541845217347145,
+      "win_sign_accuracy": 0.2,
+      "positions": [
+        {
+          "index": 1,
+          "fen": "8/2k1b3/2P5/3KP2B/8/8/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.20531417429447174,
+          "abs_value": 0.20531417429447174,
+          "wdl_probs": [
+            0.21665120124816895,
+            0.7720117568969727,
+            0.011337021365761757
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 2,
+          "fen": "8/3k4/8/2pK4/8/4b1p1/8/5B2 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.8212162256240845,
+          "abs_value": 0.8212162256240845,
+          "wdl_probs": [
+            0.8220356106758118,
+            0.17714503407478333,
+            0.0008193646208383143
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 3,
+          "fen": "5k2/8/8/7p/1b1p4/8/B7/5K2 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.03162164241075516,
+          "abs_value": 0.03162164241075516,
+          "wdl_probs": [
+            0.05166255310177803,
+            0.9282965064048767,
+            0.020040910691022873
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 4,
+          "fen": "8/2b1k3/8/1B1PP3/3K4/8/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.12841540575027466,
+          "abs_value": 0.12841540575027466,
+          "wdl_probs": [
+            0.13999974727630615,
+            0.8484159111976624,
+            0.011584334075450897
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 5,
+          "fen": "8/2k5/4Bp2/2b1p1p1/4K2p/7P/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.1424061357975006,
+          "abs_value": 0.1424061357975006,
+          "wdl_probs": [
+            0.16626888513565063,
+            0.809868335723877,
+            0.023862743750214577
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 6,
+          "fen": "8/8/8/5B2/1p3b2/2k1p3/8/5K2 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.9602864980697632,
+          "abs_value": 0.9602864980697632,
+          "wdl_probs": [
+            0.9603419303894043,
+            0.039602696895599365,
+            5.5406682804459706e-05
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 7,
+          "fen": "8/3k4/p2P4/2P4p/2bB4/P6P/5K2/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.01572747528553009,
+          "abs_value": 0.01572747528553009,
+          "wdl_probs": [
+            0.08196897059679031,
+            0.8517895340919495,
+            0.06624149531126022
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 8,
+          "fen": "7b/4k2P/6K1/2p2P2/7P/1B6/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.9752291440963745,
+          "abs_value": 0.9752291440963745,
+          "wdl_probs": [
+            0.975501298904419,
+            0.024226529523730278,
+            0.00027212887653149664
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 9,
+          "fen": "4k2b/7P/5PK1/7P/8/1B6/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.01991622895002365,
+          "abs_value": 0.01991622895002365,
+          "wdl_probs": [
+            0.0751347690820694,
+            0.8298142552375793,
+            0.09505099803209305
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 10,
+          "fen": "8/5pK1/4k3/6B1/5PbP/6P1/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.9722175598144531,
+          "abs_value": 0.9722175598144531,
+          "wdl_probs": [
+            0.9724428653717041,
+            0.027331845834851265,
+            0.0002253267157357186
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 11,
+          "fen": "2r3k1/5ppp/p7/5q2/3P4/b2B2P1/P1R2P1P/5QK1 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.989417314529419,
+          "abs_value": 0.989417314529419,
+          "wdl_probs": [
+            0.9896135926246643,
+            0.010190102271735668,
+            0.00019629827875178307
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 12,
+          "fen": "5k2/5pp1/p6p/5B2/3P4/6P1/P3KP1P/2b5 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.41128820180892944,
+          "abs_value": 0.41128820180892944,
+          "wdl_probs": [
+            0.46147382259368896,
+            0.4883405864238739,
+            0.05018563196063042
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 13,
+          "fen": "3b4/p4B1p/8/6k1/6P1/8/1P3PK1/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.7923732995986938,
+          "abs_value": 0.7923732995986938,
+          "wdl_probs": [
+            0.7971447110176086,
+            0.19808392226696014,
+            0.00477139838039875
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 14,
+          "fen": "6B1/4b3/7p/3Pk2P/6PP/7K/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.5119060277938843,
+          "abs_value": 0.5119060277938843,
+          "wdl_probs": [
+            0.5221386551856995,
+            0.46762871742248535,
+            0.010232603177428246
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 15,
+          "fen": "8/8/8/7p/2p5/5K1k/2Bb4/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.9737894535064697,
+          "abs_value": 0.9737894535064697,
+          "wdl_probs": [
+            0.9738917946815491,
+            0.026005787774920464,
+            0.00010234192450297996
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 16,
+          "fen": "3R4/4BK1k/r5p1/2P2bP1/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": -0.6808007955551147,
+          "abs_value": 0.6808007955551147,
+          "wdl_probs": [
+            0.6873294115066528,
+            0.30614206194877625,
+            0.006528614088892937
+          ],
+          "expected_sign": 1,
+          "sign_correct": false
+        },
+        {
+          "index": 17,
+          "fen": "8/2k1b3/2P5/3K1P1B/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": -0.2779436409473419,
+          "abs_value": 0.2779436409473419,
+          "wdl_probs": [
+            0.2944699227809906,
+            0.6890038251876831,
+            0.01652628183364868
+          ],
+          "expected_sign": 1,
+          "sign_correct": false
+        },
+        {
+          "index": 18,
+          "fen": "3k1b2/8/3PP3/1B1K4/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": -0.1004156544804573,
+          "abs_value": 0.1004156544804573,
+          "wdl_probs": [
+            0.11801854521036148,
+            0.8643785715103149,
+            0.017602888867259026
+          ],
+          "expected_sign": 1,
+          "sign_correct": false
+        },
+        {
+          "index": 19,
+          "fen": "8/2k5/2P1K3/6p1/5p2/2b2B1P/6P1/8 b - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "black",
+          "value": -0.9609414339065552,
+          "abs_value": 0.9609414339065552,
+          "wdl_probs": [
+            0.9612475037574768,
+            0.038446396589279175,
+            0.00030606964719481766
+          ],
+          "expected_sign": -1,
+          "sign_correct": true
+        },
+        {
+          "index": 20,
+          "fen": "8/8/4b1p1/2Bp3p/5P1P/1pK1Pk2/8/8 b - - 0 56",
+          "ground_truth": "BLACK WIN",
+          "side_to_move": "black",
+          "value": -0.2508210837841034,
+          "abs_value": 0.2508210837841034,
+          "wdl_probs": [
+            0.28611746430397034,
+            0.6785861849784851,
+            0.03529638051986694
+          ],
+          "expected_sign": 1,
+          "sign_correct": false
+        }
+      ]
+    },
+    {
+      "model_name": "M4",
+      "mean_abs_draws": 0.6339165518681208,
+      "mean_abs_wins": 0.5655034959316254,
+      "win_sign_accuracy": 1.0,
+      "positions": [
+        {
+          "index": 1,
+          "fen": "8/2k1b3/2P5/3KP2B/8/8/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.6147395968437195,
+          "abs_value": 0.6147395968437195,
+          "wdl_probs": [
+            0.002780816750600934,
+            0.37969881296157837,
+            0.6175203919410706
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 2,
+          "fen": "8/3k4/8/2pK4/8/4b1p1/8/5B2 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.23960046470165253,
+          "abs_value": 0.23960046470165253,
+          "wdl_probs": [
+            0.24708405137062073,
+            0.7454323172569275,
+            0.007483583875000477
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 3,
+          "fen": "5k2/8/8/7p/1b1p4/8/B7/5K2 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": 0.4104864001274109,
+          "abs_value": 0.4104864001274109,
+          "wdl_probs": [
+            0.003146550850942731,
+            0.5832205414772034,
+            0.41363295912742615
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 4,
+          "fen": "8/2b1k3/8/1B1PP3/3K4/8/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.7429899573326111,
+          "abs_value": 0.7429899573326111,
+          "wdl_probs": [
+            0.0021358411759138107,
+            0.25273841619491577,
+            0.7451257705688477
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 5,
+          "fen": "8/2k5/4Bp2/2b1p1p1/4K2p/7P/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": 0.6361119151115417,
+          "abs_value": 0.6361119151115417,
+          "wdl_probs": [
+            0.01663316786289215,
+            0.33062177896499634,
+            0.6527450680732727
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 6,
+          "fen": "8/8/8/5B2/1p3b2/2k1p3/8/5K2 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.9462254047393799,
+          "abs_value": 0.9462254047393799,
+          "wdl_probs": [
+            0.9470712542533875,
+            0.05208292230963707,
+            0.0008458745433017612
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 7,
+          "fen": "8/3k4/p2P4/2P4p/2bB4/P6P/5K2/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.6397449374198914,
+          "abs_value": 0.6397449374198914,
+          "wdl_probs": [
+            0.005531466566026211,
+            0.3491920530796051,
+            0.6452764272689819
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 8,
+          "fen": "7b/4k2P/6K1/2p2P2/7P/1B6/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.8266850113868713,
+          "abs_value": 0.8266850113868713,
+          "wdl_probs": [
+            0.8298147320747375,
+            0.16705551743507385,
+            0.003129733493551612
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 9,
+          "fen": "4k2b/7P/5PK1/7P/8/1B6/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.943335235118866,
+          "abs_value": 0.943335235118866,
+          "wdl_probs": [
+            0.00023826722463127226,
+            0.05618821829557419,
+            0.9435734748840332
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 10,
+          "fen": "8/5pK1/4k3/6B1/5PbP/6P1/8/8 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.5542290806770325,
+          "abs_value": 0.5542290806770325,
+          "wdl_probs": [
+            0.5656585097312927,
+            0.4229120910167694,
+            0.011429437436163425
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 11,
+          "fen": "2r3k1/5ppp/p7/5q2/3P4/b2B2P1/P1R2P1P/5QK1 b - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "black",
+          "value": -0.6307162046432495,
+          "abs_value": 0.6307162046432495,
+          "wdl_probs": [
+            0.7034334540367126,
+            0.22384929656982422,
+            0.07271727174520493
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 12,
+          "fen": "5k2/5pp1/p6p/5B2/3P4/6P1/P3KP1P/2b5 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.7013504505157471,
+          "abs_value": 0.7013504505157471,
+          "wdl_probs": [
+            0.01379698608070612,
+            0.2710556089878082,
+            0.7151474356651306
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 13,
+          "fen": "3b4/p4B1p/8/6k1/6P1/8/1P3PK1/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.2760208547115326,
+          "abs_value": 0.2760208547115326,
+          "wdl_probs": [
+            0.03892514109611511,
+            0.6461288332939148,
+            0.3149459958076477
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 14,
+          "fen": "6B1/4b3/7p/3Pk2P/6PP/7K/8/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": 0.8989142179489136,
+          "abs_value": 0.8989142179489136,
+          "wdl_probs": [
+            0.0037038333248347044,
+            0.09367817640304565,
+            0.9026180505752563
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 15,
+          "fen": "8/8/8/7p/2p5/5K1k/2Bb4/8 w - - 0 56",
+          "ground_truth": "DRAW",
+          "side_to_move": "white",
+          "value": -0.44759854674339294,
+          "abs_value": 0.44759854674339294,
+          "wdl_probs": [
+            0.4552519619464874,
+            0.5370945930480957,
+            0.007653411012142897
+          ],
+          "expected_sign": 0,
+          "sign_correct": null
+        },
+        {
+          "index": 16,
+          "fen": "3R4/4BK1k/r5p1/2P2bP1/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": 0.5610350370407104,
+          "abs_value": 0.5610350370407104,
+          "wdl_probs": [
+            0.03596100956201553,
+            0.3670428991317749,
+            0.5969960689544678
+          ],
+          "expected_sign": 1,
+          "sign_correct": true
+        },
+        {
+          "index": 17,
+          "fen": "8/2k1b3/2P5/3K1P1B/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": 0.6460797786712646,
+          "abs_value": 0.6460797786712646,
+          "wdl_probs": [
+            0.003602792741730809,
+            0.346714586019516,
+            0.6496825814247131
+          ],
+          "expected_sign": 1,
+          "sign_correct": true
+        },
+        {
+          "index": 18,
+          "fen": "3k1b2/8/3PP3/1B1K4/8/8/8/8 w - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "white",
+          "value": 0.7096826434135437,
+          "abs_value": 0.7096826434135437,
+          "wdl_probs": [
+            0.0009300759411416948,
+            0.28845730423927307,
+            0.7106127142906189
+          ],
+          "expected_sign": 1,
+          "sign_correct": true
+        },
+        {
+          "index": 19,
+          "fen": "8/2k5/2P1K3/6p1/5p2/2b2B1P/6P1/8 b - - 0 56",
+          "ground_truth": "WHITE WIN",
+          "side_to_move": "black",
+          "value": -0.1742056906223297,
+          "abs_value": 0.1742056906223297,
+          "wdl_probs": [
+            0.1908673346042633,
+            0.7924709916114807,
+            0.016661638393998146
+          ],
+          "expected_sign": -1,
+          "sign_correct": true
+        },
+        {
+          "index": 20,
+          "fen": "8/8/4b1p1/2Bp3p/5P1P/1pK1Pk2/8/8 b - - 0 56",
+          "ground_truth": "BLACK WIN",
+          "side_to_move": "black",
+          "value": 0.7365143299102783,
+          "abs_value": 0.7365143299102783,
+          "wdl_probs": [
+            0.026549065485596657,
+            0.21038757264614105,
+            0.763063371181488
+          ],
+          "expected_sign": 1,
+          "sign_correct": true
+        }
+      ]
+    }
+  ],
+  "latency": [],
+  "agent_runtime_stats": {
+    "M1 (Policy)": {
+      "moves_played": 6395,
+      "total_time_sec": 72.133,
+      "avg_ms_per_move": 11.28,
+      "total_nn_evals": 6284,
+      "total_simulations": 6284,
+      "nodes_per_sec": 87.1
+    },
+    "M2 (Policy)": {
+      "moves_played": 6500,
+      "total_time_sec": 77.421,
+      "avg_ms_per_move": 11.91,
+      "total_nn_evals": 6411,
+      "total_simulations": 6411,
+      "nodes_per_sec": 82.8
+    },
+    "M3 (Policy)": {
+      "moves_played": 6582,
+      "total_time_sec": 78.716,
+      "avg_ms_per_move": 11.96,
+      "total_nn_evals": 6481,
+      "total_simulations": 6481,
+      "nodes_per_sec": 82.3
+    },
+    "M4 (Policy)": {
+      "moves_played": 6749,
+      "total_time_sec": 113.553,
+      "avg_ms_per_move": 16.83,
+      "total_nn_evals": 6705,
+      "total_simulations": 6705,
+      "nodes_per_sec": 59.0
+    },
+    "Stockfish-1320": {
+      "moves_played": 3755,
+      "total_time_sec": 117.621,
+      "avg_ms_per_move": 31.32,
+      "total_nn_evals": 0,
+      "total_simulations": 3755,
+      "nodes_per_sec": 31.9
+    },
+    "Stockfish-1500": {
+      "moves_played": 4434,
+      "total_time_sec": 142.566,
+      "avg_ms_per_move": 32.15,
+      "total_nn_evals": 0,
+      "total_simulations": 4434,
+      "nodes_per_sec": 31.1
+    },
+    "Stockfish-1700": {
+      "moves_played": 4633,
+      "total_time_sec": 152.071,
+      "avg_ms_per_move": 32.82,
+      "total_nn_evals": 0,
+      "total_simulations": 4633,
+      "nodes_per_sec": 30.5
+    }
+  },
+  "offline_test_metrics": {
+    "M1": {
+      "version": "lc0",
+      "head": "wdlp",
+      "backbone": "mobilenet",
+      "kernel": "standard",
+      "channels": 96,
+      "blocks": 6,
+      "expansion": 6,
+      "loss": 1.5478679459684546,
+      "policy_loss": 1.5565862497343033,
+      "value_loss": 0.9772517230289411,
+      "value_mse": 0.5260399838816827,
+      "plies_loss": 0.09412843968643003,
+      "positions_per_second": 23464.42220744247,
+      "peak_allocated_mib": 519.0634765625,
+      "policy_top5": 0.8770965428836642,
+      "plies_mae_clipped": 22.933823929899802,
+      "policy_accuracy": 0.49031968135003856,
+      "wdl_accuracy": 0.5000847212058406,
+      "test_examples": 814436
+    },
+    "M2": {
+      "version": "v2",
+      "head": "wdlp",
+      "backbone": "mobilenet",
+      "kernel": "standard",
+      "channels": 96,
+      "blocks": 6,
+      "expansion": 6,
+      "loss": 1.5599576382271005,
+      "policy_loss": 1.5690517939138988,
+      "value_loss": 0.9546740995906057,
+      "value_mse": 0.5072176194545078,
+      "plies_loss": 0.09388157990169377,
+      "positions_per_second": 21238.453195883983,
+      "peak_allocated_mib": 507.98486328125,
+      "policy_top5": 0.8745205270886847,
+      "plies_mae_clipped": 22.871298416173893,
+      "policy_accuracy": 0.4880248417309647,
+      "wdl_accuracy": 0.514947767534834,
+      "test_examples": 814436
+    },
+    "M3": {
+      "version": "lc0",
+      "head": "wdlp",
+      "backbone": "mobilenet",
+      "kernel": "krb",
+      "channels": 96,
+      "blocks": 6,
+      "expansion": 6,
+      "loss": 1.4936456609706354,
+      "policy_loss": 1.501806543368454,
+      "value_loss": 0.9672993328650371,
+      "value_mse": 0.5176601616045485,
+      "plies_loss": 0.09391856917969638,
+      "positions_per_second": 23151.8335464698,
+      "peak_allocated_mib": 519.30078125,
+      "policy_top5": 0.8901325579910515,
+      "plies_mae_clipped": 22.898046786748743,
+      "policy_accuracy": 0.5045970462995251,
+      "wdl_accuracy": 0.5066757854515271,
+      "test_examples": 814436
+    },
+    "M4": {
+      "version": "v2",
+      "head": "wdlp",
+      "backbone": "mobilenet",
+      "kernel": "krb",
+      "channels": 96,
+      "blocks": 6,
+      "expansion": 6,
+      "loss": 1.5006745879942354,
+      "policy_loss": 1.5091000354128006,
+      "value_loss": 0.9496604749711893,
+      "value_mse": 0.5025831094403324,
+      "plies_loss": 0.09359354191886161,
+      "positions_per_second": 20399.243017934492,
+      "peak_allocated_mib": 508.22216796875,
+      "policy_top5": 0.8883030710823195,
+      "plies_mae_clipped": 22.89514920543941,
+      "policy_accuracy": 0.5033986709821275,
+      "wdl_accuracy": 0.5177055041771238,
+      "test_examples": 814436
+    }
+  }
+}
