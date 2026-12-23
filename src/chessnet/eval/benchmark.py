@@ -1040,7 +1040,7 @@ def generate_master_benchmark_report(
         lines.append(
             f"- **Chi phí thực thi `KRB 5×5` so với `Standard 3×3` trên PyTorch (GPU bs=64):** "
             f"`M2 (3×3)` nhanh hơn `M4 (KRB)` khoảng **{krb_ratio:+.1f}%** (`{m2_g64.positions_per_sec:,.0f}` vs `{m4_g64.positions_per_sec:,.0f} pos/s`). "
-            "Điều này khớp 100% với phân tích trong *Mathiot et al. (ICGA)* và `CHECKLIST_TRAIN.md`: cài đặt `scatter + conv 5×5` trong PyTorch chịu phụ phí thực thi; "
+            "Trong phép đo này, cài đặt `scatter + conv 5×5` trong PyTorch chịu phụ phí thực thi; "
             "muốn đạt tốc độ vượt `3×3` như bài báo gốc cần viết kernel CUDA/C++ chuyên biệt cho 9 tọa độ KRB."
         )
     lines.append("")

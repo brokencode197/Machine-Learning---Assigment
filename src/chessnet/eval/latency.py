@@ -1,4 +1,4 @@
-"""Warmed-up inference latency & throughput benchmarking (CHECKLIST_TRAIN.md)."""
+"""Warmed-up inference latency & throughput benchmarking."""
 
 from __future__ import annotations
 

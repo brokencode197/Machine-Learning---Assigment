@@ -31,7 +31,7 @@ python scripts/preprocess.py \
   --seed 42
 ```
 
-If that dataset already exists, use it directly or choose a fresh output directory. For the 30,000-game experiment, use `--max-games 30000` and a directory such as `datasets/processed/experiment_30k`. See the [preprocessing guide](src/chessnet/data/README.md) for filtering, opening skips, and sampling options.
+If that dataset already exists, use it directly or choose a fresh output directory. To prepare data for the report's KingBase 200k experiment, use `--max-games 200000 --compact-board` and set `--out-dir datasets/processed/kingbase_200k`. See the [preprocessing guide](src/chessnet/data/README.md) for filtering, opening skips, and sampling options.
 
 For smaller datasets on disk, add `--game-order` to store each board once and reconstruct Lc0 history on read. Add `--compact-board` to pack each board into 4 bits per square and enable game-ordered storage. Both modes require `--sample-rate 1 --skip-opening-plies 0`.
 
@@ -74,6 +74,17 @@ python scripts/play.py --checkpoint checkpoints/m1_smoke_500/best.pt
 Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Choose **Trắng** (White) or **Đen** (Black), then press **Chơi** (Play). Drag a piece to a highlighted square or click a piece and its destination. The move panel records both sides in algebraic notation. The board prompts for a promotion piece when needed. ChessNet replies with its highest-scoring legal move from the policy head.
 
 The UI also accepts an existing supervised checkpoint such as `checkpoints/smoke.best.pt`. If Flask is already installed in `.venv-preprocess`, use `.venv-preprocess/bin/python` to launch it. Use `--port 8766` if the default port is in use, then open the matching localhost URL.
+
+## Report
+
+The [LaTeX report](report/bao-cao-chessnet.tex) includes reproduction instructions in its appendix. With a TeX installation that includes `vntex`, run the following from the repository root.
+
+```bash
+cd report
+latexmk -pdf -interaction=nonstopmode -halt-on-error bao-cao-chessnet.tex
+```
+
+The PDF is generated at `report/bao-cao-chessnet.pdf`.
 
 ## References
 
