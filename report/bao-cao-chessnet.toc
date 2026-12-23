@@ -15,7 +15,7 @@
 \contentsline {subsubsection}{\numberline {2.3.2}Phân nhóm kênh và hiện thực KRB}{7}{subsubsection.2.3.2}%
 \contentsline {subsection}{\numberline {2.4}Kiến trúc các đầu ra (Output Heads)}{8}{subsection.2.4}%
 \contentsline {subsubsection}{\numberline {2.4.1}Policy Head}{8}{subsubsection.2.4.1}%
-\contentsline {subsubsection}{\numberline {2.4.2}WDL Head}{8}{subsubsection.2.4.2}%
+\contentsline {subsubsection}{\numberline {2.4.2}WDL Head}{9}{subsubsection.2.4.2}%
 \contentsline {subsubsection}{\numberline {2.4.3}Plies Head}{9}{subsubsection.2.4.3}%
 \contentsline {section}{\numberline {3}Xây dựng và khảo sát dữ liệu}{10}{section.3}%
 \contentsline {subsection}{\numberline {3.1}Nguồn và quy mô dữ liệu}{10}{subsection.3.1}%
