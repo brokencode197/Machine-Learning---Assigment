@@ -42,9 +42,8 @@ Hình~\ref{fig:loss} theo dõi kết quả validation của cả bốn mô hình
 \label{fig:loss}
 \end{figure}
 
-\subsection{Sức cờ trong giải đấu}
-\subsubsection{Xếp hạng Elo của bốn mô hình M1--M4}
-Bảng~\ref{tab:elo-m1-m4} tóm tắt điểm Elo của bốn checkpoint KingBase 200k ở cả hai chế độ Policy (432 ván) và MCTS-32 (280 ván), còn Bảng~\ref{tab:elo-pairwise} nêu các cặp đối đầu trực tiếp chính. Hình~\ref{fig:elo-m1-m4-overview} gom chung ba góc nhìn (Elo, độ chính xác test và 20 thế Tượng khác màu) để dễ đối chiếu.
+\subsection{Đánh giá Elo thông qua giải đấu}
+Bảng~\ref{tab:elo-m1-m4} tóm tắt điểm Elo của bốn checkpoint KingBase 200k ở cả hai chế độ Policy (432 ván) và MCTS-32 (280 ván), còn Bảng~\ref{tab:elo-pairwise} nêu các cặp đối đầu trực tiếp chính.
 
 \begin{table}[H]
 \centering\footnotesize\setlength{\tabcolsep}{4.5pt}
@@ -75,7 +74,7 @@ Chế độ & Cặp đấu (A vs B) & W--D--L (A) & Điểm A & \(\Delta\mathrm{
 Policy  & M3 vs M1 (KRB trên Lc0) & 13--8--3  & \pct{70,8} & \(+154{,}1 \pm 157{,}0\) & \pct{99,2} \\
 Policy  & M4 vs M2 (KRB trên FX)  & 10--12--2 & \pct{66,7} & \(+120{,}4 \pm 101{,}9\) & \pct{99,5} \\
 Policy  & M4 vs M3 (FX trên KRB)  & 7--11--6  & \pct{52,1} & \(+14{,}5 \pm 119{,}1\)  & \pct{59,8} \\
-MCTS-32 & M4 vs M1 (M4 so với nền) & 11--6--3 & \pct{70,0} & \(+147{,}2 \pm 125{,}5\) & \pct{99,7} \\
+MCTS-32 & M4 vs M1 (M4 so với baseline) & 11--6--3 & \pct{70,0} & \(+147{,}2 \pm 125{,}5\) & \pct{99,7} \\
 MCTS-32 & M4 vs M2 (KRB trên FX)  & 12--5--3  & \pct{72,5} & \(+168{,}4 \pm 147{,}5\) & \pct{99,8} \\
 \bottomrule
 \end{tabular}
@@ -84,37 +83,13 @@ MCTS-32 & M4 vs M2 (KRB trên FX)  & 12--5--3  & \pct{72,5} & \(+168{,}4 \pm 147
 Kết quả đối kháng khẳng định rõ hai điểm:
 \begin{itemize}
   \item \textbf{KRB tăng sức cờ rõ rệt:} Hai mô hình dùng KRB (M3 và M4) vượt hai mô hình dùng kernel \(3\times3\) (M1 và M2) từ \(+110\) đến \(+145\) điểm Elo ở cả hai chế độ, với xác suất vượt trội trực tiếp LOS trên \pct{99}.
-  \item \textbf{M4 ngang đỉnh với M3 nhưng gọn hơn:} M4 và M3 có cùng mức Elo neo (\(1600{,}8\) ở Policy và \(1535{,}5\) ở MCTS-32; M4 thắng nhẹ \pct{52,1}--\pct{52,5} khi gặp trực tiếp), trong khi M4 ít hơn \(52\,704\) tham số và dùng ít hơn một nửa số mặt phẳng đầu vào. Riêng giải MCTS-32 có Elo tuyệt đối thấp hơn Policy do gộp 16 nút/lượt trên chỉ 32 mô phỏng (2 lượt cập nhật cây nên nhiễu tìm kiếm lớn); khi tăng lên 64 mô phỏng ở Bảng~\ref{tab:elo}, MCTS vượt rõ rệt Policy.
+  \item \textbf{M4 ngang đỉnh với M3 nhưng gọn hơn:} M4 và M3 có cùng mức Elo neo (\(1600{,}8\) ở Policy và \(1535{,}5\) ở MCTS-32; M4 thắng nhẹ \pct{52,1}--\pct{52,5} khi gặp trực tiếp), trong khi M4 ít hơn \(52\,704\) tham số và dùng ít hơn một nửa số mặt phẳng đầu vào.
 \end{itemize}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{graphics/elo-m1-m4-overview.png}
-\caption{So sánh tổng quan M1--M4: sức cờ Elo (trái), độ chính xác test (giữa) và tỷ lệ nhận đúng bên thắng ở bộ 20 thế Tượng khác màu (phải).}
-\label{fig:elo-m1-m4-overview}
-\end{figure}
-
-\subsubsection{Ảnh hưởng của quy mô dữ liệu và MCTS-64 trên M4}
-\begin{table}[H]
-\centering\small
-\caption{Điểm Elo của M4 khi tăng dữ liệu (10k lên 200k ván) và bật tìm kiếm MCTS-64 (540 ván).}
-\label{tab:elo}
-\begin{tabular}{@{}l r r r r@{}}
-\toprule
-Tác nhân & Số ván & Elo & 95\% CI & Điểm \\
-\midrule
-M4-200k, MCTS-64 & 180 & \(\mathbf{1644{,}2}\) & [1590; 1701] & \textbf{\pct{75,3}} \\
-M4-200k, Policy  & 180 & \(1538{,}1\) & [1481; 1591] & \pct{62,8} \\
-M4-10k, MCTS-64  & 180 & \(1199{,}7\) & [1146; 1247] & \pct{22,8} \\
-M4-10k, Policy   & 180 & \(1104{,}5\) & [1038; 1163] & \pct{13,9} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Trên kiến trúc M4, tăng dữ liệu huấn luyện 20 lần (10k \(\to\) 200k ván) giúp sức cờ tăng mạnh hơn \(+430\) Elo. Ở cả hai mốc dữ liệu, bật MCTS-64 kết hợp đầu giá trị WDL giúp tăng thêm khoảng \(+95\) đến \(+106\) Elo, đưa M4-200k lên \(1644{,}2 \pm 55{,}6\) Elo (thắng Stockfish-1500 \pct{66,7} và đánh ngang Stockfish-1700 \pct{48,3}).
-
 \subsection{Đánh giá thế Tượng khác màu}
-Bộ chẩn đoán từ Bảng~11 của Czech và cộng sự gồm 15 thế hòa và 5 thế phân thắng bại~\citep{czech2024}. Nhóm chạy cả bốn checkpoint 200k trên cùng 20 thế FEN. Ở nhóm hòa, nhóm đo số lần hòa là lớp có xác suất cao nhất và trung bình \(|v|\). Ở nhóm phân thắng bại, nhóm đếm số thế có dấu của \(v\) phù hợp với kết quả lý thuyết.
+Bộ chẩn đoán dùng để kiểm tra mô hình có nhận ra thế hòa trong tàn cuộc Tượng khác màu hay vẫn đánh giá một bên có lợi thế. Nhóm đưa cùng 20 thế FEN từ Bảng~11 của Czech và cộng sự vào bốn mô hình, rồi đối chiếu dự đoán WDL với kết quả lý thuyết của từng thế~\citep{czech2024}.
+
+Trong 15 thế hòa, mô hình được tính là nhận đúng khi xác suất hòa cao nhất trong ba lớp WDL. Nhóm cũng tính trung bình \(|v|\), với \(v=p_{\mathrm{W}}-p_{\mathrm{L}}\), để đo mức độ dự đoán nghiêng về thắng hoặc thua. Hai chỉ số bổ sung cho nhau vì \(|v|\) có thể gần 0 ngay cả khi xác suất hòa thấp, miễn là xác suất thắng và thua gần bằng nhau. Năm thế phân thắng bại dùng để kiểm tra xem dấu của \(v\) có chỉ đúng bên thắng theo góc nhìn bên sắp đi hay không.
 
 \begin{table}[H]
 \centering\small
@@ -132,7 +107,7 @@ M4 & 4/15 & \(0{,}6339\) & 5/5 \\
 \end{tabular}
 \end{table}
 
-M2 và M4 xác định đúng bên thắng ở cả năm thế phân thắng bại. M3 nhận ra nhiều thế hòa nhất trong bộ này, với \(7/15\) thế. Ở thế số 6, lượt Trắng, kết quả lý thuyết là hòa, còn M4 dự đoán \pct{94,71} thua và \pct{5,21} hòa. Kết quả trên tập test KingBase và kết quả ở bộ tàn cuộc này đo hai khả năng khác nhau. Bộ 20 thế chủ yếu giúp nhận diện các trường hợp mô hình dự đoán lệch mạnh về một phía.
+M3 nhận đúng nhiều thế hòa nhất, với \(7/15\) thế. M2 và M4 xác định đúng bên thắng ở cả năm thế phân thắng bại, nhưng mỗi mô hình chỉ nhận đúng \(4/15\) thế hòa. Chẳng hạn ở thế số 6, lượt Trắng, kết quả lý thuyết là hòa, còn M4 dự đoán \pct{94,71} thua và \pct{5,21} hòa.
 
 \subsection{Độ trễ và thông lượng theo kiến trúc}
 \begin{table}[H]
