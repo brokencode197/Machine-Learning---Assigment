@@ -1,11 +1,2 @@
-/bao-cao-chessnet.aux
-/bao-cao-chessnet.bbl
-/bao-cao-chessnet.blg
-/bao-cao-chessnet.fdb_latexmk
-/bao-cao-chessnet.fls
-/bao-cao-chessnet.lof
-/bao-cao-chessnet.log
-/bao-cao-chessnet.lot
-/bao-cao-chessnet.out
-/bao-cao-chessnet.synctex.gz
-/bao-cao-chessnet.toc
+bao-cao-chessnet.*
+!bao-cao-chessnet.tex

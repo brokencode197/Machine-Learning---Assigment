@@ -47,5 +47,5 @@
 \contentsline {subsection}{\numberline {7.1}Giới hạn hiện tại}{20}{subsection.7.1}%
 \contentsline {subsection}{\numberline {7.2}Hướng mở rộng}{20}{subsection.7.2}%
 \contentsline {section}{\numberline {8}Kết luận}{21}{section.8}%
-\contentsline {section}{\numberline {A}Tái lập thực nghiệm}{21}{section.A}%
+\contentsline {section}{\numberline {A}Tái lập thực nghiệm}{21}{appendix.A}%
 \contentsline {section}{Tài liệu tham khảo}{22}{section*.6}%
