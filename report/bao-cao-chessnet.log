@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.12.8)  23 DEC 2026 17:21
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.12.8)  23 DEC 2026 17:40
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -903,37 +903,37 @@ Package pdftex.def Info: graphics/hcmut.png  used on input line 129.
  [5{/usr/share/texlive/texmf-dist/fonts/enc/dvips/cm-super/cm-super-ts1.enc}]
 File: graphics/hcmut.png Graphic file (type png)
 <use graphics/hcmut.png>
-Package pdftex.def Info: graphics/hcmut.png  used on input line 203.
+Package pdftex.def Info: graphics/hcmut.png  used on input line 199.
 (pdftex.def)             Requested size: 20.0pt x 20.19826pt.
  [6]
 File: graphics/hcmut.png Graphic file (type png)
 <use graphics/hcmut.png>
-Package pdftex.def Info: graphics/hcmut.png  used on input line 238.
+Package pdftex.def Info: graphics/hcmut.png  used on input line 217.
 (pdftex.def)             Requested size: 20.0pt x 20.19826pt.
  [7]
 File: graphics/hcmut.png Graphic file (type png)
 <use graphics/hcmut.png>
-Package pdftex.def Info: graphics/hcmut.png  used on input line 266.
+Package pdftex.def Info: graphics/hcmut.png  used on input line 262.
 (pdftex.def)             Requested size: 20.0pt x 20.19826pt.
  [8]
 File: graphics/hcmut.png Graphic file (type png)
 <use graphics/hcmut.png>
-Package pdftex.def Info: graphics/hcmut.png  used on input line 336.
+Package pdftex.def Info: graphics/hcmut.png  used on input line 330.
 (pdftex.def)             Requested size: 20.0pt x 20.19826pt.
  [9]) (./sections/03-xay-dung-va-khao-sat-du-lieu.tex
 File: graphics/hcmut.png Graphic file (type png)
 <use graphics/hcmut.png>
-Package pdftex.def Info: graphics/hcmut.png  used on input line 30.
+Package pdftex.def Info: graphics/hcmut.png  used on input line 27.
 (pdftex.def)             Requested size: 20.0pt x 20.19826pt.
  [10]) (./sections/04-thiet-lap-thuc-nghiem.tex
 File: graphics/hcmut.png Graphic file (type png)
 <use graphics/hcmut.png>
-Package pdftex.def Info: graphics/hcmut.png  used on input line 24.
+Package pdftex.def Info: graphics/hcmut.png  used on input line 21.
 (pdftex.def)             Requested size: 20.0pt x 20.19826pt.
  [11]
 File: graphics/hcmut.png Graphic file (type png)
 <use graphics/hcmut.png>
-Package pdftex.def Info: graphics/hcmut.png  used on input line 56.
+Package pdftex.def Info: graphics/hcmut.png  used on input line 53.
 (pdftex.def)             Requested size: 20.0pt x 20.19826pt.
  [12]) (./sections/05-ket-qua-thuc-nghiem.tex
 File: graphics/hcmut.png Graphic file (type png)
@@ -941,7 +941,7 @@ File: graphics/hcmut.png Graphic file (type png)
 Package pdftex.def Info: graphics/hcmut.png  used on input line 20.
 (pdftex.def)             Requested size: 20.0pt x 20.19826pt.
  [13]
-<graphics/chenh-lech-du-doan.pdf, id=451, 451.6875pt x 191.5155pt>
+<graphics/chenh-lech-du-doan.pdf, id=448, 451.6875pt x 191.5155pt>
 File: graphics/chenh-lech-du-doan.pdf Graphic file (type pdf)
 <use graphics/chenh-lech-du-doan.pdf>
 Package pdftex.def Info: graphics/chenh-lech-du-doan.pdf  used on input line 30.
@@ -951,7 +951,7 @@ File: graphics/hcmut.png Graphic file (type png)
 Package pdftex.def Info: graphics/hcmut.png  used on input line 34.
 (pdftex.def)             Requested size: 20.0pt x 20.19826pt.
  [14]
-<graphics/validation-m1-m4.pdf, id=460, 451.6875pt x 187.902pt>
+<graphics/validation-m1-m4.pdf, id=457, 451.6875pt x 187.902pt>
 File: graphics/validation-m1-m4.pdf Graphic file (type pdf)
 <use graphics/validation-m1-m4.pdf>
 Package pdftex.def Info: graphics/validation-m1-m4.pdf  used on input line 40.
@@ -971,7 +971,7 @@ File: graphics/hcmut.png Graphic file (type png)
 Package pdftex.def Info: graphics/hcmut.png  used on input line 122.
 (pdftex.def)             Requested size: 20.0pt x 20.19826pt.
  [17]
-<graphics/danh-doi-gpu.pdf, id=528, 451.6875pt x 184.28851pt>
+<graphics/danh-doi-gpu.pdf, id=525, 451.6875pt x 184.28851pt>
 File: graphics/danh-doi-gpu.pdf Graphic file (type pdf)
 <use graphics/danh-doi-gpu.pdf>
 Package pdftex.def Info: graphics/danh-doi-gpu.pdf  used on input line 126.
@@ -1010,18 +1010,18 @@ Package rerunfilecheck Info: File `bao-cao-chessnet.out' has not changed.
 (rerunfilecheck)             Checksum: 5246A4D58B11450E985E8676BC0B54E3;10273.
  ) 
 Here is how much of TeX's memory you used:
- 25953 strings out of 469296
- 476797 string characters out of 5465561
- 904488 words of memory out of 6000000
- 54203 multiletter control sequences out of 15000+600000
+ 25948 strings out of 469296
+ 476902 string characters out of 5465561
+ 894699 words of memory out of 6000000
+ 54198 multiletter control sequences out of 15000+600000
  655801 words of font info for 111 fonts, out of 8000000 for 9000
  36 hyphenation exceptions out of 8191
  90i,25n,104p,1283b,829s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/cm-super/sfrm1200.pfb></usr/share/texlive/texmf-dist/fonts/type1/vntex/vnr/vnbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/vntex/vnr/vnbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/vntex/vnr/vnr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/vntex/vnr/vnr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/vntex/vnr/vnr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/vntex/vnr/vnr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/vntex/vnr/vnti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/vntex/vnr/vnti12.pfb></usr/share/texlive/texmf-dist/fonts/type1/vntex/vnr/vntt10.pfb></usr/share/texlive/texmf-dist/fonts/type1/vntex/vnr/vntt12.pfb>
-Output written on bao-cao-chessnet.pdf (27 pages, 478220 bytes).
+Output written on bao-cao-chessnet.pdf (27 pages, 477004 bytes).
 PDF statistics:
- 704 PDF objects out of 1000 (max. 8388607)
- 582 compressed objects within 6 object streams
+ 701 PDF objects out of 1000 (max. 8388607)
+ 579 compressed objects within 6 object streams
  114 named destinations out of 1000 (max. 500000)
  417 words of extra memory for PDF output out of 10000 (max. 10000000)
 

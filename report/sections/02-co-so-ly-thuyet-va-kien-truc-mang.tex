@@ -64,7 +64,7 @@ Plane hằng & 2 & Một plane toàn 0 và một plane toàn 1. \\
 \paragraph{Biểu diễn theo FX v2.}
 Thay vì chỉ tập trung cải tiến kiến trúc mạng, Czech và cộng sự~\citep{czech2024} khảo sát ảnh hưởng của việc bổ sung các đặc trưng đầu vào đối với khả năng chơi cờ của mô hình. Ý tưởng chính của phương pháp là cung cấp trực tiếp những thông tin có ý nghĩa đối với việc đánh giá thế cờ, kể cả khi chúng có thể được suy ra từ các đặc trưng đã có. Theo các tác giả, việc tính toán trước những đặc trưng này giúp mạng không phải tự học toàn bộ các quan hệ tương ứng trong quá trình huấn luyện. Khác với Lc0, phương pháp biểu diễn được sử dụng trong bài báo chỉ lưu vị trí quân ở thế cờ hiện tại và biểu diễn lịch sử thông qua ô xuất phát, ô đích của tám nửa nước gần nhất.
 
-Ở V2.0, các tác giả bỏ plane màu của bên sắp đi để hạn chế thiên lệch về phía Trắng và bỏ số thứ tự nước đi, đồng thời giữ bộ đếm luật 50 nước. Bảng 4 của bài báo ghi nhận sai số đánh giá thế cờ thấp hơn và sức cờ tăng khoảng 97 Elo so với V1.0 trong điều kiện thử nghiệm của các tác giả~\citep{czech2024}. Nhóm chọn FX v2 để khảo sát liệu cách biểu diễn này có giúp một mạng nhỏ như ChessNet dự đoán tốt hơn khi so với Lc0. Bản gốc có 52 plane. ChessNet chỉ xét cờ vua tiêu chuẩn nên nhóm bỏ plane \texttt{is960}, còn 51 plane như trình bày ở Bảng~\ref{tab:fx-planes}.
+Nhóm chọn FX v2 để khảo sát liệu cách biểu diễn này có giúp một mạng nhỏ như ChessNet dự đoán tốt hơn khi so với Lc0. Bản gốc có 52 plane. ChessNet chỉ xét cờ vua tiêu chuẩn nên nhóm bỏ plane \texttt{is960}, còn 51 plane như trình bày ở Bảng~\ref{tab:fx-planes}.
 
 \begin{table}[H]
 \centering\small

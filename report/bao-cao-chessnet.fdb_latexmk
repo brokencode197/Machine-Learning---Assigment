@@ -1,13 +1,13 @@
 # Fdb version 4
-["bibtex bao-cao-chessnet"] 1798021232.88755 "bao-cao-chessnet.aux" "bao-cao-chessnet.bbl" "bao-cao-chessnet" 1798021282.22609 0
+["bibtex bao-cao-chessnet"] 1798022400.41585 "bao-cao-chessnet.aux" "bao-cao-chessnet.bbl" "bao-cao-chessnet" 1798022403.29392 0
   "./refs/chessnet.bib" 1798020147.64879 1711 5bf0ada641a9ea591ce6a71eee4aa7bf ""
   "/usr/share/texlive/texmf-dist/bibtex/bst/natbib/unsrtnat.bst" 1233624470 24550 a41a6405f4de768c43e871d9fbce2bc8 ""
-  "bao-cao-chessnet.aux" 1798021282.06522 16056 8f6d14557f84fb3394db723be9ed53f5 "pdflatex"
+  "bao-cao-chessnet.aux" 1798022403.16349 15973 549a8a2e7bd433f60204f102a1382651 "pdflatex"
   (generated)
   "bao-cao-chessnet.bbl"
   "bao-cao-chessnet.blg"
   (rewritten before read)
-["pdflatex"] 1798021280.9705 "/home/nhp261206/Materials/ML/Machine-Learning---Assigment/report/bao-cao-chessnet.tex" "bao-cao-chessnet.pdf" "bao-cao-chessnet" 1798021282.22625 0
+["pdflatex"] 1798022402.09881 "/home/nhp261206/Materials/ML/Machine-Learning---Assigment/report/bao-cao-chessnet.tex" "bao-cao-chessnet.pdf" "bao-cao-chessnet" 1798022403.29405 0
   "/home/nhp261206/Materials/ML/Machine-Learning---Assigment/report/bao-cao-chessnet.tex" 1798020645.19403 3706 0b28b3cd77747137eb6c4dc2de28e16d ""
   "/usr/share/texlive/texmf-dist/fonts/enc/dvips/cm-super/cm-super-ts1.enc" 1136849721 2900 1537cc8184ad1792082cd229ecc269f4 ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/jknappen/ec/tcrm1200.tfm" 1136768653 1536 74b7293ec3713bb7fdca8dd1bd1f469c ""
@@ -213,20 +213,20 @@
   "/usr/share/texlive/texmf-dist/web2c/texmf.cnf" 1795478400 43785 66587115382950aca692b5f6e3c2fb74 ""
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1796723440 1803088 90cedd7f7800882c912cf675f5f40fa5 ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1796723385 2299046 1667f5014b12072d917899b9ced7f49d ""
-  "bao-cao-chessnet.aux" 1798021282.06522 16056 8f6d14557f84fb3394db723be9ed53f5 "pdflatex"
-  "bao-cao-chessnet.bbl" 1798021232.9182 2096 d6827c23d96c582ab8e5ea049e3dbad8 "bibtex bao-cao-chessnet"
-  "bao-cao-chessnet.lof" 1798021282.06887 1890 260de48dfcf37ae2f241a6bf764a28bc "pdflatex"
-  "bao-cao-chessnet.lot" 1798021282.06887 1768 8f28747a5489d6eb5b9ec60c06d09971 "pdflatex"
-  "bao-cao-chessnet.out" 1798021282.06722 10273 5246a4d58b11450e985e8676bc0b54e3 "pdflatex"
+  "bao-cao-chessnet.aux" 1798022403.16349 15973 549a8a2e7bd433f60204f102a1382651 "pdflatex"
+  "bao-cao-chessnet.bbl" 1798022400.45049 2096 d6827c23d96c582ab8e5ea049e3dbad8 "bibtex bao-cao-chessnet"
+  "bao-cao-chessnet.lof" 1798022403.16595 1882 b75db28a5c76013908364721f38b79c2 "pdflatex"
+  "bao-cao-chessnet.lot" 1798022403.16595 1768 8f28747a5489d6eb5b9ec60c06d09971 "pdflatex"
+  "bao-cao-chessnet.out" 1798022403.16549 10273 5246a4d58b11450e985e8676bc0b54e3 "pdflatex"
   "bao-cao-chessnet.tex" 1798020645.19403 3706 0b28b3cd77747137eb6c4dc2de28e16d ""
-  "bao-cao-chessnet.toc" 1798021282.06887 4980 d05d0f20c4e2e46f3154723d76b7b482 "pdflatex"
+  "bao-cao-chessnet.toc" 1798022403.16595 4980 3e400688a7eb512aadbc8f4f4cadb5c6 "pdflatex"
   "graphics/chenh-lech-du-doan.pdf" 1798019581.41945 31322 e982458427065bc27926afc94381cd94 ""
   "graphics/danh-doi-gpu.pdf" 1798019582.02745 29839 9cf72b9a76a47688ed652ff581dde4f7 ""
   "graphics/hcmut.png" 1797925846 100724 9a5c2f273c4299604f6a1ce1a36a3be1 ""
   "graphics/validation-m1-m4.pdf" 1798019581.69745 34973 9a1b2c4d0210e86bc09017a58986397f ""
   "hcmut-report.cls" 1797925846 4775 2bc3f478a82281ea9d2f2d85d992fff7 ""
   "sections/01-gioi-thieu.tex" 1798019859.54129 5188 9b8fc37e2f81e2211435cd3e214ddeba ""
-  "sections/02-co-so-ly-thuyet-va-kien-truc-mang.tex" 1798021280.65722 22017 fd7eaa6dc2dbfdca86db395ef3e26261 ""
+  "sections/02-co-so-ly-thuyet-va-kien-truc-mang.tex" 1798022401.80314 21233 476f46fca941f335a4425c240ab1af20 ""
   "sections/03-xay-dung-va-khao-sat-du-lieu.tex" 1798019518.93924 3573 d84e19deb507e121b4b00d7abf54e588 ""
   "sections/04-thiet-lap-thuc-nghiem.tex" 1798019518.93934 6153 ce21ff97cb6127c3eb4d76c28fe42b8d ""
   "sections/05-ket-qua-thuc-nghiem.tex" 1798020487.91499 9876 5528dcf32488657129c461108aa47a95 ""
