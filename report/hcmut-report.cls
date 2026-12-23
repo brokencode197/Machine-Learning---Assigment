@@ -109,19 +109,21 @@
 % unless a unit is given
 %\setlength{\unitlength}{1pt}
 
-\if@twoside
-  \fancyhead[EL]{
-    \bfseries
-    \begin{tabular}{rl}
-      \begin{picture}(25pt,15pt)
-        \put(0,-8pt){\includegraphics[width=20pt]{graphics/hcmut.png}}
-      \end{picture}
-      \begin{tabular}{l}
-        \ttfamily\@uniname \\
-        \ttfamily\@deptname \\
-      \end{tabular}
+\newcommand{\@leftreporthead}{%
+  \bfseries
+  \begin{tabular}{rl}
+    \begin{picture}(25pt,15pt)
+      \put(0,-8pt){\includegraphics[width=20pt]{graphics/hcmut.png}}
+    \end{picture}
+    \begin{tabular}{l}
+      \ttfamily\@uniname \\
+      \ttfamily\@deptname \\
     \end{tabular}
-  }
+  \end{tabular}%
+}
+
+\if@twoside
+  \fancyhead[EL]{\@leftreporthead}
   \fancyhead[OR]{
     \bfseries
     \begin{tabular}{rl}
@@ -135,18 +137,7 @@
     \end{tabular}
   }
 \else
-  \fancyhead[R]{
-    \bfseries
-    \begin{tabular}{rl}
-      \begin{tabular}{r}
-        \ttfamily\@uniname \\
-        \ttfamily\@deptname \\
-      \end{tabular}
-      \begin{picture}(25pt,15pt)
-        \put(0,-8pt){\includegraphics[width=20pt]{graphics/hcmut.png}}
-      \end{picture}
-    \end{tabular}
-  }
+  \fancyhead[L]{\@leftreporthead}
 \fi
 
 \fancyfoot[C]{\thepage}
