@@ -5,8 +5,12 @@
 \contentsline {table}{\numberline {4.1}{\ignorespaces Cấu hình từng mô hình ChessNet theo các tệp YAML.}}{11}{table.4.1}%
 \contentsline {table}{\numberline {4.2}{\ignorespaces Checkpoint được chọn theo validation loss trên KingBase 200k.}}{12}{table.4.2}%
 \contentsline {table}{\numberline {5.1}{\ignorespaces Kết quả của bốn checkpoint trên cùng \(814\,436\) thế test KingBase 200k. Giá trị in đậm là tốt nhất theo từng cột.}}{14}{table.5.1}%
-\contentsline {table}{\numberline {5.2}{\ignorespaces Elo neo từ giải đối kháng đã lưu của M4-200k và M4-10k.}}{16}{table.5.2}%
-\contentsline {table}{\numberline {5.3}{\ignorespaces Đánh giá bốn checkpoint KingBase 200k trên 20 thế Tượng khác màu.}}{16}{table.5.3}%
-\contentsline {table}{\numberline {5.4}{\ignorespaces Kích thước checkpoint và tốc độ forward FP32 trên CPU Intel Core i7-1355U, một luồng.}}{17}{table.5.4}%
-\contentsline {table}{\numberline {5.5}{\ignorespaces Số tham số, FLOPs ước tính, độ trễ p50 và thông lượng forward FP32 trên GTX 1050.}}{17}{table.5.5}%
-\contentsline {table}{\numberline {6.1}{\ignorespaces Kết quả phân tích của M4-200k trên CPU bằng PyTorch. Thế sau \texttt {1.e4 a6 2.e5 Nc6 3.Nf3 b6 4.Bb5 axb5 5.O-O d5}, Trắng đi.}}{19}{table.6.1}%
+\contentsline {table}{\numberline {5.2}{\ignorespaces Điểm Elo của bốn mô hình M1--M4 (thang Stockfish~19, kèm khoảng tin cậy 95\%).}}{16}{table.5.2}%
+\contentsline {table}{\numberline {5.3}{\ignorespaces Một số cặp đối đầu trực tiếp tiêu biểu (tỷ lệ điểm, \(\Delta \mathrm {Elo}\) và xác suất mạnh hơn LOS).}}{16}{table.5.3}%
+\contentsline {table}{\numberline {5.4}{\ignorespaces Điểm Elo của M4 khi tăng dữ liệu (10k lên 200k ván) và bật tìm kiếm MCTS-64 (540 ván).}}{17}{table.5.4}%
+\contentsline {table}{\numberline {5.5}{\ignorespaces Đánh giá bốn checkpoint KingBase 200k trên 20 thế Tượng khác màu.}}{18}{table.5.5}%
+\contentsline {table}{\numberline {5.6}{\ignorespaces Kích thước checkpoint và tốc độ forward FP32 trên CPU Intel Core i7-1355U, một luồng.}}{18}{table.5.6}%
+\contentsline {table}{\numberline {5.7}{\ignorespaces Số tham số, FLOPs ước tính, độ trễ p50 và thông lượng forward FP32 trên GTX 1050.}}{19}{table.5.7}%
+\contentsline {table}{\numberline {5.8}{\ignorespaces Tốc độ chạy thực tế của M4-200k trên GPU GTX 1050 so với CPU i5-7300HQ.}}{20}{table.5.8}%
+\contentsline {table}{\numberline {5.9}{\ignorespaces So sánh dung lượng, tốc độ CPU và độ chính xác sau nén ONNX INT8 (1\,000 thế test).}}{21}{table.5.9}%
+\contentsline {table}{\numberline {6.1}{\ignorespaces Kết quả phân tích của M4-200k trên CPU bằng PyTorch. Thế sau \texttt {1.e4 a6 2.e5 Nc6 3.Nf3 b6 4.Bb5 axb5 5.O-O d5}, Trắng đi.}}{21}{table.6.1}%

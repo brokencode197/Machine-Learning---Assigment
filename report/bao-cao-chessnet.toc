@@ -35,17 +35,21 @@
 \contentsline {subsubsection}{\numberline {5.1.2}Ảnh hưởng của FX và KRB}{14}{subsubsection.5.1.2}%
 \contentsline {subsubsection}{\numberline {5.1.3}Diễn biến trên tập validation}{15}{subsubsection.5.1.3}%
 \contentsline {subsection}{\numberline {5.2}Sức cờ trong giải đấu}{16}{subsection.5.2}%
-\contentsline {subsection}{\numberline {5.3}Đánh giá thế Tượng khác màu}{16}{subsection.5.3}%
-\contentsline {subsection}{\numberline {5.4}Độ trễ và thông lượng theo kiến trúc}{17}{subsection.5.4}%
-\contentsline {subsection}{\numberline {5.5}Độ trễ chọn nước và lượng tử hóa}{18}{subsection.5.5}%
-\contentsline {section}{\numberline {6}Triển khai và kiểm chứng ứng dụng}{19}{section.6}%
-\contentsline {subsection}{\numberline {6.1}Chơi tương tác và phân tích thế FEN}{19}{subsection.6.1}%
-\contentsline {subsection}{\numberline {6.2}Chọn nước qua UCI và chạy mô hình trên CPU}{19}{subsection.6.2}%
-\contentsline {subsection}{\numberline {6.3}Kiểm tra sau tích hợp}{19}{subsection.6.3}%
-\contentsline {subsection}{\numberline {6.4}Theo dõi sau triển khai}{20}{subsection.6.4}%
-\contentsline {section}{\numberline {7}Giới hạn và hướng mở rộng}{20}{section.7}%
-\contentsline {subsection}{\numberline {7.1}Giới hạn hiện tại}{20}{subsection.7.1}%
-\contentsline {subsection}{\numberline {7.2}Hướng mở rộng}{20}{subsection.7.2}%
-\contentsline {section}{\numberline {8}Kết luận}{21}{section.8}%
-\contentsline {section}{\numberline {A}Tái lập thực nghiệm}{21}{appendix.A}%
-\contentsline {section}{Tài liệu tham khảo}{22}{section*.6}%
+\contentsline {subsubsection}{\numberline {5.2.1}Xếp hạng Elo của bốn mô hình M1--M4}{16}{subsubsection.5.2.1}%
+\contentsline {subsubsection}{\numberline {5.2.2}Ảnh hưởng của quy mô dữ liệu và MCTS-64 trên M4}{17}{subsubsection.5.2.2}%
+\contentsline {subsection}{\numberline {5.3}Đánh giá thế Tượng khác màu}{17}{subsection.5.3}%
+\contentsline {subsection}{\numberline {5.4}Độ trễ và thông lượng theo kiến trúc}{18}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.5}Hiệu năng thực tế trên CPU, GPU và nén ONNX INT8}{20}{subsection.5.5}%
+\contentsline {subsubsection}{\numberline {5.5.1}So sánh tốc độ chạy thực tế trên GPU và CPU (M4-200k)}{20}{subsubsection.5.5.1}%
+\contentsline {subsubsection}{\numberline {5.5.2}Hiệu quả nén ONNX INT8 cho triển khai web trên CPU}{20}{subsubsection.5.5.2}%
+\contentsline {section}{\numberline {6}Triển khai và kiểm chứng ứng dụng}{21}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Chơi tương tác và phân tích thế FEN}{21}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Chọn nước qua UCI và chạy mô hình trên CPU}{22}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}Kiểm tra sau tích hợp}{22}{subsection.6.3}%
+\contentsline {subsection}{\numberline {6.4}Theo dõi sau triển khai}{22}{subsection.6.4}%
+\contentsline {section}{\numberline {7}Giới hạn và hướng mở rộng}{22}{section.7}%
+\contentsline {subsection}{\numberline {7.1}Giới hạn hiện tại}{22}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}Hướng mở rộng}{23}{subsection.7.2}%
+\contentsline {section}{\numberline {8}Kết luận}{23}{section.8}%
+\contentsline {section}{\numberline {A}Tái lập thực nghiệm}{24}{appendix.A}%
+\contentsline {section}{Tài liệu tham khảo}{24}{section*.6}%

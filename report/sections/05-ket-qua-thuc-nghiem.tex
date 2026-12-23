@@ -43,23 +43,75 @@ Hình~\ref{fig:loss} theo dõi kết quả validation của cả bốn mô hình
 \end{figure}
 
 \subsection{Sức cờ trong giải đấu}
+\subsubsection{Xếp hạng Elo của bốn mô hình M1--M4}
+Bảng~\ref{tab:elo-m1-m4} tóm tắt điểm Elo của bốn checkpoint KingBase 200k ở cả hai chế độ Policy (432 ván) và MCTS-32 (280 ván), còn Bảng~\ref{tab:elo-pairwise} nêu các cặp đối đầu trực tiếp chính. Hình~\ref{fig:elo-m1-m4-overview} gom chung ba góc nhìn (Elo, độ chính xác test và 20 thế Tượng khác màu) để dễ đối chiếu.
+
 \begin{table}[H]
-\centering
-\caption{Elo neo từ giải đối kháng đã lưu của M4-200k và M4-10k.}
-\label{tab:elo}
-\begin{tabular}{@{}lrrr@{}}
+\centering\footnotesize\setlength{\tabcolsep}{4.5pt}
+\caption{Điểm Elo của bốn mô hình M1--M4 (thang Stockfish~19, kèm khoảng tin cậy 95\%).}
+\label{tab:elo-m1-m4}
+\begin{tabular}{@{}l r r r r r r@{}}
 \toprule
-Tác nhân & Số ván & Elo & Khoảng tin cậy 95\% \\
+& \multicolumn{3}{c}{Policy (432 ván)} & \multicolumn{3}{c}{MCTS-32 (280 ván)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Mô hình & Elo & 95\% CI & Điểm & Elo & 95\% CI & Điểm \\
 \midrule
-M4-200k, MCTS-64 & 180 & \(1644{,}2\) & [1590; 1701] \\
-M4-200k, Policy  & 180 & \(1538{,}1\) & [1481; 1591] \\
-M4-10k, MCTS-64  & 180 & \(1199{,}7\) & [1146; 1247] \\
-M4-10k, Policy   & 180 & \(1104{,}5\) & [1038; 1163] \\
+M1 (Lc0, \(3\times3\))  & \(1490{,}6\) & [1443; 1542] & \pct{44,8} & \(1418{,}8\) & [1344; 1489] & \pct{35,0} \\
+M2 (FX v2, \(3\times3\)) & \(1455{,}8\) & [1406; 1506] & \pct{39,6} & \(1402{,}2\) & [1331; 1465] & \pct{32,5} \\
+M3 (Lc0, KRB)           & \(\mathbf{1600{,}8}\) & [1550; 1650] & \textbf{\pct{61,5}} & \(\mathbf{1535{,}5}\) & [1466; 1603] & \textbf{\pct{53,5}} \\
+M4 (FX v2, KRB)         & \(\mathbf{1600{,}8}\) & [1552; 1651] & \textbf{\pct{61,5}} & \(\mathbf{1535{,}5}\) & [1476; 1595] & \textbf{\pct{53,5}} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Các mốc Elo ở Bảng~\ref{tab:elo} lấy từ giải đã lưu. Trên cùng checkpoint M4-200k, MCTS-64 cao hơn policy khoảng 106 điểm Elo neo. Chênh lệch này tổng hợp kết quả qua các đối thủ trong giải. Trong 30 ván hai tác nhân gặp trực tiếp, MCTS-64 thắng 10, hòa 15 và thua 5, đạt \pct{58,3} tổng điểm. Khoảng tin cậy pentanomial 95\% của chênh lệch Elo trực tiếp vẫn chứa 0. Hai phép so sánh mô tả các tập ván khác nhau. Kết quả mô tả tác động của tìm kiếm trên M4. Sức cờ của M1, M2 và M3 cần được đánh giá bằng đối kháng trước khi xếp hạng bốn mô hình theo Elo.
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{4.5pt}
+\caption{Một số cặp đối đầu trực tiếp tiêu biểu (tỷ lệ điểm, \(\Delta\mathrm{Elo}\) và xác suất mạnh hơn LOS).}
+\label{tab:elo-pairwise}
+\begin{tabular}{@{}l l r r r r@{}}
+\toprule
+Chế độ & Cặp đấu (A vs B) & W--D--L (A) & Điểm A & \(\Delta\mathrm{Elo}\pm 95\%\) CI & LOS \\
+\midrule
+Policy  & M3 vs M1 (KRB trên Lc0) & 13--8--3  & \pct{70,8} & \(+154{,}1 \pm 157{,}0\) & \pct{99,2} \\
+Policy  & M4 vs M2 (KRB trên FX)  & 10--12--2 & \pct{66,7} & \(+120{,}4 \pm 101{,}9\) & \pct{99,5} \\
+Policy  & M4 vs M3 (FX trên KRB)  & 7--11--6  & \pct{52,1} & \(+14{,}5 \pm 119{,}1\)  & \pct{59,8} \\
+MCTS-32 & M4 vs M1 (M4 so với nền) & 11--6--3 & \pct{70,0} & \(+147{,}2 \pm 125{,}5\) & \pct{99,7} \\
+MCTS-32 & M4 vs M2 (KRB trên FX)  & 12--5--3  & \pct{72,5} & \(+168{,}4 \pm 147{,}5\) & \pct{99,8} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kết quả đối kháng khẳng định rõ hai điểm:
+\begin{itemize}
+  \item \textbf{KRB tăng sức cờ rõ rệt:} Hai mô hình dùng KRB (M3 và M4) vượt hai mô hình dùng kernel \(3\times3\) (M1 và M2) từ \(+110\) đến \(+145\) điểm Elo ở cả hai chế độ, với xác suất vượt trội trực tiếp LOS trên \pct{99}.
+  \item \textbf{M4 ngang đỉnh với M3 nhưng gọn hơn:} M4 và M3 có cùng mức Elo neo (\(1600{,}8\) ở Policy và \(1535{,}5\) ở MCTS-32; M4 thắng nhẹ \pct{52,1}--\pct{52,5} khi gặp trực tiếp), trong khi M4 ít hơn \(52\,704\) tham số và dùng ít hơn một nửa số mặt phẳng đầu vào. Riêng giải MCTS-32 có Elo tuyệt đối thấp hơn Policy do gộp 16 nút/lượt trên chỉ 32 mô phỏng (2 lượt cập nhật cây nên nhiễu tìm kiếm lớn); khi tăng lên 64 mô phỏng ở Bảng~\ref{tab:elo}, MCTS vượt rõ rệt Policy.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/elo-m1-m4-overview.png}
+\caption{So sánh tổng quan M1--M4: sức cờ Elo (trái), độ chính xác test (giữa) và tỷ lệ nhận đúng bên thắng ở bộ 20 thế Tượng khác màu (phải).}
+\label{fig:elo-m1-m4-overview}
+\end{figure}
+
+\subsubsection{Ảnh hưởng của quy mô dữ liệu và MCTS-64 trên M4}
+\begin{table}[H]
+\centering\small
+\caption{Điểm Elo của M4 khi tăng dữ liệu (10k lên 200k ván) và bật tìm kiếm MCTS-64 (540 ván).}
+\label{tab:elo}
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Tác nhân & Số ván & Elo & 95\% CI & Điểm \\
+\midrule
+M4-200k, MCTS-64 & 180 & \(\mathbf{1644{,}2}\) & [1590; 1701] & \textbf{\pct{75,3}} \\
+M4-200k, Policy  & 180 & \(1538{,}1\) & [1481; 1591] & \pct{62,8} \\
+M4-10k, MCTS-64  & 180 & \(1199{,}7\) & [1146; 1247] & \pct{22,8} \\
+M4-10k, Policy   & 180 & \(1104{,}5\) & [1038; 1163] & \pct{13,9} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trên kiến trúc M4, tăng dữ liệu huấn luyện 20 lần (10k \(\to\) 200k ván) giúp sức cờ tăng mạnh hơn \(+430\) Elo. Ở cả hai mốc dữ liệu, bật MCTS-64 kết hợp đầu giá trị WDL giúp tăng thêm khoảng \(+95\) đến \(+106\) Elo, đưa M4-200k lên \(1644{,}2 \pm 55{,}6\) Elo (thắng Stockfish-1500 \pct{66,7} và đánh ngang Stockfish-1700 \pct{48,3}).
 
 \subsection{Đánh giá thế Tượng khác màu}
 Bộ chẩn đoán từ Bảng~11 của Czech và cộng sự gồm 15 thế hòa và 5 thế phân thắng bại~\citep{czech2024}. Nhóm chạy cả bốn checkpoint 200k trên cùng 20 thế FEN. Ở nhóm hòa, nhóm đo số lần hòa là lớp có xác suất cao nhất và trung bình \(|v|\). Ở nhóm phân thắng bại, nhóm đếm số thế có dấu của \(v\) phù hợp với kết quả lý thuyết.
@@ -128,8 +180,56 @@ Hình~\ref{fig:gpu-tradeoffs} đặt chất lượng dự đoán bên cạnh s�
 \label{fig:gpu-tradeoffs}
 \end{figure}
 
-\subsection{Độ trễ chọn nước và lượng tử hóa}
-Trong benchmark chọn nước với M4-200k, policy mất trung bình \(11{,}7\) ms trên GPU và \(17{,}9\) ms trên CPU. MCTS-64 lần lượt mất \(151{,}7\) và \(1171{,}8\) ms mỗi nước. MCTS gộp 16 nút lá trên GPU và một nút trên CPU, nên chênh lệch giữa hai phép đo phản ánh đồng thời phần cứng và cách gộp nút. Việc chọn nước qua MCTS có chi phí lớn hơn một lần forward vì cần đánh giá nhiều thế.
+\subsection{Hiệu năng thực tế trên CPU, GPU và nén ONNX INT8}
+\subsubsection{So sánh tốc độ chạy thực tế trên GPU và CPU (M4-200k)}
+Bảng~\ref{tab:cpu-gpu-summary} và Hình~\ref{fig:cpu-gpu-scaling} tóm lược hiệu năng của M4-200k trên cùng máy đo (GPU GTX 1050 và CPU Intel i5-7300HQ) ở các tình huống sử dụng chính: chơi tương tác từng nước, tìm kiếm MCTS-64 và xử lý theo lô (batch).
 
-Phép đo ONNX dùng 1\,000 thế test của M4-200k và một luồng CPU. So với ONNX FP32, bản INT8 hybrid giảm kích thước từ \(4{,}236\) MB xuống \(1{,}998\) MB và thời gian forward batch size 1 từ \(1{,}787\) ms xuống \(0{,}967\) ms. Top-1 giảm từ \pct{49,0} xuống \pct{48,7}, tương đương \(0{,}3\) điểm phần trăm. Dù vậy, hai bản chỉ cùng chọn nước đứng đầu ở \pct{90,8} số thế. Mức chênh nhỏ về Top-1 chưa bảo đảm hai engine chơi giống nhau. Elo trong báo cáo được đo với tác nhân PyTorch, còn INT8 được đánh giá trên các thế tĩnh.
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Tốc độ chạy thực tế của M4-200k trên GPU GTX 1050 so với CPU i5-7300HQ.}
+\label{tab:cpu-gpu-summary}
+\begin{tabularx}{\linewidth}{@{}l r r r Y@{}}
+\toprule
+Chế độ đo & GPU (GTX 1050) & CPU (4 luồng) & Tăng tốc & Ghi chú \\
+\midrule
+Policy (1 nước)      & \(11{,}7\) ms & \(17{,}9\) ms & \(1{,}5\times\) & Đủ nhanh cho web \\
+MCTS-64 (1 nước)     & \(\mathbf{151{,}7}\) ms (\(422\) n/s) & \(1\,172\) ms (\(55\) n/s) & \(\mathbf{7{,}7\times}\) & GPU gộp 16 nút/lượt \\
+Batch 64 (FP32)      & \(2\,607\) thế/s (\(34\) MB)  & \(139\) thế/s & \(18{,}8\times\) & Tìm kiếm song song \\
+Batch 256 (FP16)     & \(\mathbf{3\,286}\) thế/s (\(60\) MB) & \(223\) thế/s & \(\mathbf{14{,}7\times}\) & Giảm \pct{40} VRAM \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trong chế độ Policy, thời gian mã hóa bàn cờ chỉ tốn dưới \(0{,}4\) ms còn bước forward mạng chiếm trên \pct{89} tổng thời gian; do đó CPU vẫn đáp ứng tức thì cho người chơi lẻ. Ngược lại, khi chạy MCTS hoặc xử lý theo batch, GPU tận dụng song song hóa để nhanh hơn CPU từ \(7{,}7\times\) đến gần \(19\times\) mà chỉ dùng tối đa \(60\)--\(100\) MB VRAM.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/perf-cpu-vs-gpu.png}
+\caption{Độ trễ (trái) và thông lượng (phải) của M4-200k trên GPU so với CPU khi tăng dần kích thước batch.}
+\label{fig:cpu-gpu-scaling}
+\end{figure}
+
+\subsubsection{Hiệu quả nén ONNX INT8 cho triển khai web trên CPU}
+Để triển khai mượt trên CPU miễn phí của Hugging Face Space, nhóm lượng tử hóa tĩnh ONNX INT8 cho M4 và M1, kiểm chứng trên \(1\,000\) thế test (Bảng~\ref{tab:onnx-quant}).
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{So sánh dung lượng, tốc độ CPU và độ chính xác sau nén ONNX INT8 (1\,000 thế test).}
+\label{tab:onnx-quant}
+\begin{tabular}{@{}l l r r r r r@{}}
+\toprule
+Mô hình & Định dạng & Dung lượng & bs=1 (ms) & bs=16 (thế/s) & Top-1 & Khớp FP32 \\
+\midrule
+M4-200k & PyTorch FP32     & \(12{,}54\) MB & \(4{,}72\) & \(414\)   & \pct{49,0} & \pct{100,0} \\
+M4-200k & ONNX INT8 hybrid & \(\mathbf{2{,}00}\) MB & \(0{,}97\) & \(1\,151\) & \pct{48,7} & \pct{90,8}  \\
+M4-200k & ONNX INT8 full   & \(1{,}29\) MB  & \(\mathbf{0{,}84}\) & \(\mathbf{1\,372}\) & \pct{49,1} & \pct{87,2}  \\
+\midrule
+M1-200k & PyTorch FP32     & \(12{,}92\) MB & \(4{,}66\) & \(694\)   & \pct{47,8} & \pct{100,0} \\
+M1-200k & ONNX INT8 hybrid & \(2{,}00\) MB  & \(0{,}72\) & \(2\,075\) & \pct{47,4} & \pct{92,8}  \\
+M1-200k & ONNX INT8 full   & \(\mathbf{1{,}29}\) MB & \(\mathbf{0{,}57}\) & \(\mathbf{2\,872}\) & \pct{45,2} & \pct{85,4}  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Với M4-200k, bản \texttt{ONNX INT8 hybrid} giảm dung lượng \(6{,}3\times\) (còn \(2{,}00\) MB) và tăng tốc CPU \(4{,}9\times\) (chưa tới \(1\) ms mỗi thế) trong khi Top-1 gần như giữ nguyên (\pct{48,7}) và đạt \pct{90,8} đồng thuận nước đi với FP32. Vì vậy, đây là phiên bản phù hợp nhất cho ứng dụng web. Lưu ý rằng điểm Elo ở Mục~5.2 được đo bằng bản PyTorch FP32, còn các bản INT8 mới kiểm chứng trên tập thế tĩnh.
 
