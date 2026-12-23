@@ -1,0 +1,17 @@
+{
+  "metrics": {
+    "loss": 1.4936456609706354,
+    "policy_loss": 1.501806543368454,
+    "value_loss": 0.9672993328650371,
+    "value_mse": 0.5176601616045485,
+    "plies_loss": 0.09391856917969638,
+    "positions_per_second": 23151.8335464698,
+    "peak_allocated_mib": 519.30078125,
+    "policy_top5": 0.8901325579910515,
+    "plies_mae_clipped": 22.898046786748743,
+    "policy_accuracy": 0.5045970462995251,
+    "wdl_accuracy": 0.5066757854515271
+  },
+  "examples": 814436,
+  "smoke_test": false
+}
