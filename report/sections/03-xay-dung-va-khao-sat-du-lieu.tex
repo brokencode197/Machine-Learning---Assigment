@@ -1,12 +1,54 @@
 % !TeX root = ../bao-cao-chessnet.tex
 \section{Xây dựng và khảo sát dữ liệu}
-\subsection{Nguồn và quy mô dữ liệu}
-ChessNet sử dụng \textbf{KingBase Lite 2019}, bộ ván cờ của kỳ thủ lưu dưới dạng PGN (Portable Game Notation), phân theo mã khai cuộc ECO (Encyclopaedia of Chess Openings). Bản KingBase 200k trong dự án có đúng \(200\,000\) ván và \(16\,319\,266\) thế cờ sau tiền xử lý. Cả bốn mô hình dùng cùng bộ dữ liệu này. Bảng~\ref{tab:dataset-scales} ghi số ván, số thế và phân bố nhãn ở từng tập.
+
+\subsection{Nguồn dữ liệu, lọc và lấy mẫu}
+Nhóm sử dụng \(200\,000\) ván cờ được chọn từ bộ dữ liệu \textbf{KingBase Lite 2019}. Các ván được lọc theo luật cờ tiêu chuẩn, kết quả hợp lệ và Elo tối thiểu \(2\,200\) cho cả hai kỳ thủ. Ván cờ nhanh bị loại theo thông tin giải đấu và, khi có dữ liệu thời gian, ván cờ bị loại theo ngưỡng \(1\,500\) giây ước tính.
+
+Ứng viên được lấy mẫu ngẫu nhiên theo nhóm khai cuộc ECO. Khi phát lại, các ván ngắn hơn 10 nửa nước, có nước đi không hợp lệ hoặc trùng toàn bộ chuỗi nước đi bị loại.
 
 \begin{table}[H]
 \centering\small
-\caption{Quy mô và phân bố nhãn của KingBase 200k. Tỷ lệ WDL tính theo số thế.}
+\caption{Kết quả lọc và lấy mẫu ván KingBase 200k theo metadata.}
+\label{tab:dataset-filtering}
+\begin{tabularx}{\linewidth}{@{}lYr@{}}
+\toprule
+Lượt xử lý & Kết quả & Số ván \\
+\midrule
+Quét tiêu đề & Đã đọc & \(1\,150\,770\) \\
+ & Loại vì kết quả không hợp lệ & \(90\) \\
+ & Loại vì biến thể hoặc thế xuất phát & \(40\) \\
+ & Loại theo tiêu chí cờ tiêu chuẩn & \(72\,955\) \\
+ & Loại theo ngưỡng Elo & \(0\) \\
+ & \textbf{Đủ điều kiện lấy mẫu} & \(1\,077\,685\) \\
+\midrule
+Phát lại ứng viên & Loại vì ván quá ngắn & \(118\) \\
+ & Loại vì lỗi khi đọc hoặc phát lại & \(0\) \\
+ & Loại vì trùng chuỗi nước đi & \(2\,331\) \\
+ & \textbf{Giữ lại theo hạn mức lấy mẫu} & \(200\,000\) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Tạo thế cờ và gán nhãn}
+Mỗi mẫu được tạo từ thế cờ ngay trước một nước đi trong chuỗi nước đi chính của ván. Bản 200k giữ tất cả thế trích được trong mỗi ván. Mỗi mẫu gồm thông tin bàn cờ, bên sắp đi, danh sách nước đi hợp lệ và ba nhãn sau.
+
+\begin{itemize}
+  \item \textbf{Policy} là chỉ số của nước thực tế trong PGN trên không gian \(4\,672\) nước đi. Danh sách nước hợp lệ dùng cùng cách mã hóa để tạo mặt nạ policy.
+  \item \textbf{WDL} là kết quả cuối ván theo góc nhìn bên sắp đi, mã hóa thua, hòa và thắng lần lượt là \(0,1,2\). Trong một ván có bên thắng, nhãn thắng và thua đổi theo lượt đi.
+  \item \textbf{Plies} là số nửa nước còn lại trong biên bản, tính cả nước sắp đi. Shard lưu số nguyên gốc. Khi nạp mẫu, bộ đọc chặn ở 200 nửa nước rồi chia cho 100 để tạo nhãn huấn luyện.
+\end{itemize}
+
+\subsection{Chia tập và lưu trữ}
+Mỗi ván được gán ngẫu nhiên vào train, validation hoặc test với xác suất \(90/5/5\) và seed 42. Toàn bộ thế của một ván nằm trong cùng một tập. Cách chia này hạn chế rò rỉ từ các thế liên tiếp của cùng ván, nhưng các ván khác nhau vẫn có thể đi qua cùng một thế do chung khai cuộc hoặc chuyển vị. Train dùng để cập nhật tham số, validation dùng để điều chỉnh tốc độ học và chọn checkpoint, còn test dùng để đánh giá checkpoint đã chọn.
+
+Mỗi tập được lưu thành các shard NPY theo thứ tự nước đi trong ván. Bàn cờ chiếm 32 byte, còn bản ghi đầy đủ chiếm 71 byte. Mỗi shard lưu riêng mảng chỉ số nước hợp lệ và mảng vị trí bắt đầu của danh sách cho từng thế. Bộ đọc ánh xạ các tệp này vào bộ nhớ, tạo đầu vào Lc0 hoặc FX từ cùng bản ghi và tái tạo lịch sử cho Lc0 khi nạp mẫu. Bốn mô hình vì thế dùng chung cách chia tập, nhãn và mặt nạ nước hợp lệ.
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Quy mô từng tập và tỷ lệ nhãn WDL theo số thế.}
 \label{tab:dataset-scales}
+% Tạo lại các dòng dữ liệu từ thư mục gốc:
+% python scripts/format_wdl_table.py datasets/processed/kingbase_200k/metadata.json
 \begin{tabular}{@{}lrrrrr@{}}
 \toprule
 Tập & Số ván & Số thế & Thua & Hòa & Thắng \\
@@ -20,16 +62,5 @@ Tổng & \(200\,000\) & \(16\,319\,266\) & \pct{31,17} & \pct{37,30} & \pct{31,5
 \end{tabular}
 \end{table}
 
-\subsection{Lọc và tạo mẫu từ PGN}
-Pipeline giữ các ván cờ tiêu chuẩn có kết quả hợp lệ, cả hai kỳ thủ đạt Elo từ 2200 và ván dài ít nhất 10 nửa nước. Bộ lọc loại các giải cờ nhanh qua tên sự kiện hoặc địa điểm và áp dụng ngưỡng thời gian ước tính \(1\,500\) giây khi PGN có thẻ \texttt{TimeControl} đọc được. Ván được lấy mẫu theo nhóm tệp ECO và loại trùng theo chuỗi nước đi trước khi chia tập.
-
-Tại mỗi lượt, pipeline lưu thế cờ trước khi đi, danh sách nước hợp lệ và nước thực tế trong PGN làm nhãn policy. Nhãn WDL lấy kết quả cuối ván theo góc nhìn bên sắp đi, còn nhãn plies đếm số nửa nước còn lại trong biên bản. Bộ 200k lưu các ván theo thứ tự nước đi trong các shard NPY, mã hóa mỗi ô bằng 4 bit. Hai encoder Lc0 và FX đọc cùng các bản ghi và dùng chung nhãn cùng legal move mask.
-
-\subsection{Chia tập và hạn chế rò rỉ}
-Pipeline chia theo ván với tỷ lệ \(90/5/5\) và seed 42. Mọi thế trích từ cùng một ván nằm trong một tập. Các ván khác nhau vẫn có thể gặp cùng một thế do chơi chung khai cuộc hoặc chuyển vị. Train dùng để cập nhật tham số, validation dùng để điều chỉnh learning rate và chọn checkpoint, còn test dùng để đánh giá checkpoint đã chọn. Chữ ký metadata do script huấn luyện lưu trong cả bốn checkpoint trùng với metadata của bộ 200k hiện có.
-
-\subsection{Thống kê dữ liệu và kiểm tra chất lượng}
-Đối chiếu toàn bộ \(16\,319\,266\) bản ghi với metadata cho kết quả trùng khớp về số mẫu và số nhãn WDL theo từng tập. Nhãn policy của mọi thế đều thuộc danh sách nước hợp lệ đã lưu, các offset khớp số chỉ số trong shard và nhãn plies đều dương.
-
-Trên test, một thế có từ 1 đến 72 nước hợp lệ, trung vị là 32. Số nửa nước còn lại có trung vị 43. Có \(1\,866\) thế vượt mốc 200 nửa nước, tương đương khoảng \pct{0,23} tập test. Hòa là lớp phổ biến nhất của train và chiếm \pct{37,19} số thế test.
-
+\subsection{Khảo sát và kiểm tra chất lượng}
+Hòa là nhãn phổ biến nhất ở cả ba tập (Bảng~\ref{tab:dataset-scales}). Trung vị của mỗi tập là 32 nước hợp lệ và 43 nửa nước còn lại. Khi kiểm tra toàn bộ dữ liệu, mọi nhãn policy đều nằm trong danh sách nước hợp lệ tương ứng và mọi nhãn plies đều dương.
