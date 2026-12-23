@@ -3,9 +3,9 @@
 
 \subsection{Giới hạn hiện tại}
 \begin{itemize}
-  \item \textbf{Chỉ mới dừng ở học có giám sát (supervised learning).} Nhóm mới huấn luyện mô hình trên dữ liệu ván cờ lịch sử của con người và chưa triển khai học tăng cường (reinforcement learning). Do đó, hiệu năng và sức chơi thực tế của mô hình chưa được khai thác tối đa, đặc biệt ở các tình huống chiến thuật hoặc tàn cuộc ít xuất hiện trong tập huấn luyện.
+  \item \textbf{Chỉ mới dừng ở học có giám sát.} Nhóm mới huấn luyện mô hình trên dữ liệu ván cờ lịch sử của con người và chưa triển khai học tăng cường. Do đó, hiệu năng và sức chơi thực tế của mô hình chưa được khai thác tối đa, đặc biệt ở các tình huống chiến thuật hoặc tàn cuộc ít xuất hiện trong tập huấn luyện.
   \item \textbf{Chưa khảo sát các cấu hình kích thước mô hình khác.} Cả bốn cấu hình M1--M4 đều được cố định ở cùng một độ sâu và độ rộng (6 block, 96 channel). Vì chưa thực nghiệm thêm các mức số block, số channel hay tỉ lệ mở rộng khác nhau, nhóm chưa thể khẳng định cấu hình hiện tại là điểm tối ưu giữa độ chính xác và tốc độ suy luận.
-  \item \textbf{Policy head dùng kiến trúc CNN cục bộ.} Đầu ra policy hiện dựa trên các lớp tích chập chuẩn với vùng cảm nhận cục bộ. Thiết kế này chưa đảm bảo khai thác hiệu quả các mối liên hệ toàn cục (global context) giữa các quân ở xa nhau trên toàn bàn cờ.
+  \item \textbf{Policy head dùng kiến trúc CNN cục bộ.} Đầu ra policy hiện dựa trên các lớp tích chập chuẩn với vùng cảm nhận cục bộ. Thiết kế này chưa đảm bảo khai thác hiệu quả các mối liên hệ toàn cục giữa các quân ở xa nhau trên toàn bàn cờ.
 \end{itemize}
 
 \subsection{Hướng mở rộng}
