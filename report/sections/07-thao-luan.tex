@@ -2,14 +2,15 @@
 \section{Giới hạn và hướng mở rộng}
 
 \subsection{Giới hạn hiện tại}
-Nhóm huấn luyện mỗi cấu hình với một seed, và lần chạy M2 có ít bước cập nhật hơn ba cấu hình còn lại. Vì vậy, các chênh lệch nhỏ trên KingBase 200k có thể thay đổi ở lần huấn luyện khác. Cả bốn mô hình đều dùng WDLP, nên thực nghiệm hiện tại chưa đo riêng ảnh hưởng của đầu ra này. Bộ 20 thế Tượng khác màu chỉ khảo sát một dạng tàn cuộc.
-
-Các giải Elo dùng số mô phỏng cố định cho MCTS. So sánh Elo của Policy và MCTS với cùng thời gian mỗi nước cần một thiết lập riêng. Kết quả ONNX INT8 hiện mới phản ánh dung lượng, độ trễ forward và chất lượng dự đoán trên các thế tĩnh.
+\begin{itemize}
+  \item \textbf{Chỉ mới dừng ở học có giám sát (supervised learning).} Nhóm mới huấn luyện mô hình trên dữ liệu ván cờ lịch sử của con người và chưa triển khai học tăng cường (reinforcement learning). Do đó, hiệu năng và sức chơi thực tế của mô hình chưa được khai thác tối đa, đặc biệt ở các tình huống chiến thuật hoặc tàn cuộc ít xuất hiện trong tập huấn luyện.
+  \item \textbf{Chưa khảo sát các cấu hình kích thước mô hình khác.} Cả bốn cấu hình M1--M4 đều được cố định ở cùng một độ sâu và độ rộng (6 block, 96 channel). Vì chưa thực nghiệm thêm các mức số block, số channel hay tỉ lệ mở rộng khác nhau, nhóm chưa thể khẳng định cấu hình hiện tại là điểm tối ưu giữa độ chính xác và tốc độ suy luận.
+  \item \textbf{Policy head dùng kiến trúc CNN cục bộ.} Đầu ra policy hiện dựa trên các lớp tích chập chuẩn với vùng cảm nhận cục bộ. Thiết kế này chưa đảm bảo khai thác hiệu quả các mối liên hệ toàn cục (global context) giữa các quân ở xa nhau trên toàn bàn cờ.
+\end{itemize}
 
 \subsection{Hướng mở rộng}
 \begin{itemize}
-  \item \textbf{Kiểm tra độ ổn định của kết quả.} Nhóm có thể huấn luyện lại M1--M4 với cùng số bước cập nhật và nhiều seed, rồi báo cáo trung bình và độ biến thiên của các chỉ số. Khi đánh giá WDLP, nhóm có thể giữ nguyên backbone, biểu diễn và kernel, rồi thay bằng đầu giá trị vô hướng để tạo cặp đối chứng.
-  \item \textbf{Đánh giá Elo trong cùng điều kiện.} Nhóm có thể tổ chức đối kháng cho cả bốn cấu hình với cùng bộ khai cuộc và thời gian mỗi nước. Cách thiết lập này cũng có thể dùng để so sánh Policy với MCTS và đo chênh lệch Elo sau khi lượng tử hóa INT8.
-  \item \textbf{Tối ưu suy luận.} Nhóm có thể thử hiện thực KRB khai thác trực tiếp các vị trí có trọng số, sau đó đo lại độ trễ và thông lượng để xem mức cải thiện trên từng thiết bị.
+  \item \textbf{Tích hợp huấn luyện self-play (reinforcement learning).} Nhóm có thể khởi tạo từ các checkpoint supervised hiện có và tiếp tục huấn luyện bằng vòng lặp self-play kết hợp MCTS (tương tự AlphaZero/KataGo). Cách làm này giúp mô hình tự sinh dữ liệu chất lượng cao hơn, tự phát hiện và sửa sai các điểm yếu của mình để nâng cao sức chơi vượt khỏi giới hạn dữ liệu mẫu.
+  \item \textbf{Cải tiến policy head theo hướng toàn cục.} Nhóm có thể thử nghiệm thay thế hoặc bổ sung các lớp có tính toàn cục vào policy head, chẳng hạn cơ chế attention (self-attention hoặc các khối Transformer nhẹ) hay global pooling, nhằm nắm bắt tốt hơn các mối quan hệ chiến lược và chiến thuật trên toàn bàn cờ.
 \end{itemize}
 
