@@ -5,7 +5,7 @@ Combines:
   2. Stockfish UCI_Elo multi-anchor Gauntlet (CCRL Blitz calibration)
   3. Pentanomial ΔElo ± 95% CI + LOS and Joint Bradley-Terry MLE + Bootstrap CI
   4. Paper 1 Table 11 Opposite-Colored Bishops (20 endgames) Value diagnostic
-  5. Warmed-up Latency & Throughput benchmark (CHECKLIST_TRAIN.md)
+  5. Warmed-up Latency & Throughput benchmark
   6. Automatic PNG charts, CSV/JSON tables, PGN archive, and Vietnamese report.
 """
 

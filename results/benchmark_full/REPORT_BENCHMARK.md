@@ -111,7 +111,7 @@ Cả 4 cấu hình `M1–M4` đều dùng backbone MobileNet (`96` kênh, `6` kh
 | `M4 (v2/KRB)` | `CPU` | 31.94 | 258 | **294** | — |
 
 - **Tác động của biểu diễn `v2 (51 planes)` vs `lc0 (112 planes)` (GPU bs=64):** `M2 (v2)` đạt `3,616 pos/s` so với `M1 (lc0)` `3,554 pos/s` (thay đổi **+1.8%** — nhẹ hơn rõ rệt về băng thông input và bộ nhớ dữ liệu).
-- **Chi phí thực thi `KRB 5×5` so với `Standard 3×3` trên PyTorch (GPU bs=64):** `M2 (3×3)` nhanh hơn `M4 (KRB)` khoảng **+19.5%** (`3,616` vs `3,026 pos/s`). Điều này khớp 100% với phân tích trong *Mathiot et al. (ICGA)* và `CHECKLIST_TRAIN.md`: cài đặt `scatter + conv 5×5` trong PyTorch chịu phụ phí thực thi; muốn đạt tốc độ vượt `3×3` như bài báo gốc cần viết kernel CUDA/C++ chuyên biệt cho 9 tọa độ KRB.
+- **Chi phí thực thi `KRB 5×5` so với `Standard 3×3` trên PyTorch (GPU bs=64):** `M2 (3×3)` nhanh hơn `M4 (KRB)` khoảng **+19.5%** (`3,616` vs `3,026 pos/s`). Trong phép đo này, cài đặt `scatter + conv 5×5` trong PyTorch chịu phụ phí thực thi; muốn đạt tốc độ vượt `3×3` như bài báo gốc cần viết kernel CUDA/C++ chuyên biệt cho 9 tọa độ KRB.
 
 ## 7. Tổng Hợp Đánh Giá Sức Cờ Elo (540 Ván) & Tàn Cuộc Table 11
 

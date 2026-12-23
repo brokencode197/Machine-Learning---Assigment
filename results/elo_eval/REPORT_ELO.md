@@ -18,7 +18,7 @@ Trong *Czech et al. (2024)* (Table 4–5), biểu diễn FX và đầu ra **WDLP
 2. **Thống kê Pentanomial & LOS (Chuẩn Fishtest / Fastchess):** Thay vì coi từng ván là độc lập (dễ đánh giá sai sai số), mỗi cặp đổi màu cho ra 1 trong 5 kết quả `(LL, LD, DD/WL, WD, WW)` với điểm cặp $X_i \in \{0, 0.25, 0.5, 0.75, 1\}$. Từ phân phối cặp tính ra $\Delta\text{Elo}$, khoảng tin cậy **95% CI** và **LOS** (*Likelihood of Superiority* — xác suất thực sự mạnh hơn).
 3. **Hiệu chuẩn Elo đa neo bằng Bradley-Terry MLE (Chuẩn Ordo + Paper 2):** Kết hợp toàn bộ đồ thị trận đấu **Round-Robin nội bộ** giữa các checkpoint với **Gauntlet đối kháng Stockfish 19** (`UCI_LimitStrength=True`, các mức `UCI_Elo` cố định). Bộ giải **Bradley-Terry Maximum Likelihood** ước lượng đồng thời điểm Elo của tất cả các mô hình trên cùng thang đo CCRL, kèm **Pair-Cluster Bootstrap 95% CI** (lấy mẫu lại `2,000` lần ở cấp cặp khai cuộc).
 4. **Ablation Tìm Kiếm (`Policy-only` vs `MCTS PUCT + WDLP`):** Đánh giá từng checkpoint ở **hai chế độ**: (a) `Policy` (0 tìm kiếm, `argmax` xác suất nước đi hợp lệ) và (b) `MCTS` (AlphaZero PUCT dùng xác suất Policy làm prior và `scalar_value(WDLP) = P(Win) - P(Loss)` làm giá trị nút lá), qua đó lượng hóa trực tiếp giá trị của nhánh Value/WDLP.
-5. **Chẩn đoán Tàn cuộc Table 11 (Paper 1) & Đo Latency (`CHECKLIST_TRAIN.md`):** Kiểm tra 20 thế cờ tàn cuộc Tượng khác màu (*Opposite-Colored Bishops*, Table 11 trang 17 bài `2304.14918v2.pdf`) và đo thời gian suy luận đã warm-up (`ms/batch`, `positions/s`, peak VRAM) trên cả CUDA và CPU.
+5. **Chẩn đoán Tàn cuộc Table 11 (Paper 1) & Đo Latency:** Kiểm tra 20 thế cờ tàn cuộc Tượng khác màu (*Opposite-Colored Bishops*, Table 11 trang 17 bài `2304.14918v2.pdf`) và đo thời gian suy luận đã warm-up (`ms/batch`, `positions/s`, peak VRAM) trên cả CUDA và CPU.
 
 ## 3. Bảng Xếp Hạng Elo Tổng Hợp
 
@@ -89,7 +89,7 @@ Bài báo *Czech et al. (2024)* dùng **20 thế tàn cuộc Tượng khác màu
 | *AlphaZero (Paper 1)* (Tham chiếu Paper 1) | 0.4472 | 0.5192 | 100% (5/5) |
 | *AlphaZero-FX (Paper 1)* (Tham chiếu Paper 1) | 0.3988 | 0.5186 | 100% (5/5) |
 
-## 7. Đo Tốc Độ Suy Luận & Thông Lượng (`CHECKLIST_TRAIN.md`)
+## 7. Đo Tốc Độ Suy Luận & Thông Lượng
 
 ![Độ trễ và thông lượng suy luận](latency_throughput.png)
 

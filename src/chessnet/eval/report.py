@@ -421,7 +421,7 @@ def generate_vietnamese_report(
         "qua đó lượng hóa trực tiếp giá trị của nhánh Value/WDLP."
     )
     lines.append(
-        "5. **Chẩn đoán Tàn cuộc Table 11 (Paper 1) & Đo Latency (`CHECKLIST_TRAIN.md`):** "
+        "5. **Chẩn đoán Tàn cuộc Table 11 (Paper 1) & Đo Latency:** "
         "Kiểm tra 20 thế cờ tàn cuộc Tượng khác màu (*Opposite-Colored Bishops*, Table 11 trang 17 bài `2304.14918v2.pdf`) "
         "và đo thời gian suy luận đã warm-up (`ms/batch`, `positions/s`, peak VRAM) trên cả CUDA và CPU."
     )
@@ -567,7 +567,7 @@ def generate_vietnamese_report(
 
     # 7. Latency & Runtime Speed
     if latency_records:
-        lines.append("## 7. Đo Tốc Độ Suy Luận & Thông Lượng (`CHECKLIST_TRAIN.md`)")
+        lines.append("## 7. Đo Tốc Độ Suy Luận & Thông Lượng")
         lines.append("")
         lines.append("![Độ trễ và thông lượng suy luận](latency_throughput.png)")
         lines.append("")
