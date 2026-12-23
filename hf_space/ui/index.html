@@ -65,8 +65,22 @@
   .wdl-draw { background: #7f9187; }
   .wdl-black { background: #222926; }
   .wdl-nums { display: flex; justify-content: space-between; font: 12px/1.3 ui-monospace, monospace; color: #dce7e0; gap: 4px; }
-  .eval-meta { margin: 8px 0 0; padding-top: 7px; border-top: 1px solid #2d3832; font-size: 12.5px; color: #adc3b7; display: flex; justify-content: space-between; }
-  .eval-meta strong { color: #f6f3e8; font-family: ui-monospace, monospace; }
+  .eval-meta { margin: 8px 0 0; padding-top: 7px; border-top: 1px solid #2d3832; font-size: 12.5px; color: #adc3b7; display: flex; justify-content: space-between; gap: 6px; }
+  .eval-meta strong { color: #f6f3e8; font-family: ui-monospace, monospace; text-align: right; }
+  .mcts-box { background: #1d2521; border: 1px solid #35433c; border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
+  .mcts-box .mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .mode-btn { background: #26312b; border: 1px solid #4d6055; border-radius: 6px; color: #dce7e0; padding: 6px 8px; font: 12.5px/1.2 system-ui, sans-serif; cursor: pointer; }
+  .mode-btn.active { background: #b5d392; color: #162418; border-color: transparent; font-weight: 700; }
+  .mcts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  .mcts-field { display: grid; gap: 3px; font-size: 11.5px; color: #adc3b7; }
+  .mcts-field input {
+    width: 100%; background: #141a17; color: #f6f3e8; border: 1px solid #4d6055;
+    border-radius: 5px; padding: 5px 6px; font: 12.5px/1.2 ui-monospace, monospace;
+  }
+  .mcts-top-table { width: 100%; border-collapse: collapse; margin-top: 8px; font: 11.5px/1.35 ui-monospace, monospace; color: #dce7e0; }
+  .mcts-top-table th { color: #adc3b7; font-weight: 600; text-align: right; padding: 2px 3px; border-bottom: 1px solid #2d3832; }
+  .mcts-top-table td { text-align: right; padding: 2px 3px; }
+  .mcts-top-table :is(th, td):first-child { text-align: left; }
   .controls { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
   .action { background: #324139; border: 1px solid #60756a; border-radius: 6px; color: inherit; padding: 8px 10px; font: 13.5px/1.2 system-ui, sans-serif; cursor: pointer; }
   .action:hover:not(:disabled) { background: #3c4e44; }
@@ -111,6 +125,33 @@
         </label>
       </div>
     </fieldset>
+    <fieldset>
+      <legend>Chế độ suy luận</legend>
+      <div class="mcts-box" style="margin-bottom:0">
+        <div class="mode-row">
+          <button class="mode-btn active" type="button" data-mode="policy">Policy trực tiếp</button>
+          <button class="mode-btn" type="button" data-mode="mcts">Batched MCTS</button>
+        </div>
+        <div class="mcts-grid mcts-params" hidden>
+          <label class="mcts-field">Simulations
+            <input type="number" data-param="simulations" min="1" max="2000" step="1" value="100">
+          </label>
+          <label class="mcts-field">Batch size
+            <input type="number" data-param="batch_size" min="1" max="64" step="1" value="16">
+          </label>
+          <label class="mcts-field">c_puct
+            <input type="number" data-param="c_puct" min="0.1" max="5.0" step="0.1" value="1.5">
+          </label>
+          <label class="mcts-field">FPU reduction
+            <input type="number" data-param="fpu_reduction" min="0.0" max="1.0" step="0.05" value="0.2">
+          </label>
+          <label class="mcts-field">Virtual loss
+            <input type="number" data-param="virtual_loss" min="0.0" max="3.0" step="0.25" value="1.0">
+          </label>
+        </div>
+      </div>
+    </fieldset>
+
     <p id="setup-error" role="alert" hidden></p>
     <button class="action" id="play" type="submit" disabled>Chơi</button>
   </form>
@@ -123,6 +164,30 @@
         <div class="ckpt-row">
           <select class="ckpt-select" id="game-ckpt"></select>
           <button class="action" id="game-refresh" type="button" title="Quét lại thư mục checkpoints">↻</button>
+        </div>
+      </div>
+
+      <div class="mcts-box">
+        <div class="mode-row">
+          <button class="mode-btn active" type="button" data-mode="policy">Policy</button>
+          <button class="mode-btn" type="button" data-mode="mcts">Batched MCTS</button>
+        </div>
+        <div class="mcts-grid mcts-params" hidden>
+          <label class="mcts-field">Simulations
+            <input type="number" data-param="simulations" min="1" max="2000" step="1" value="100">
+          </label>
+          <label class="mcts-field">Batch size
+            <input type="number" data-param="batch_size" min="1" max="64" step="1" value="16">
+          </label>
+          <label class="mcts-field">c_puct
+            <input type="number" data-param="c_puct" min="0.1" max="5.0" step="0.1" value="1.5">
+          </label>
+          <label class="mcts-field">FPU red.
+            <input type="number" data-param="fpu_reduction" min="0.0" max="1.0" step="0.05" value="0.2">
+          </label>
+          <label class="mcts-field">Virtual loss
+            <input type="number" data-param="virtual_loss" min="0.0" max="3.0" step="0.25" value="1.0">
+          </label>
         </div>
       </div>
 
@@ -149,6 +214,14 @@
           <span>Tốc độ AI</span>
           <strong id="latency-value">-</strong>
         </p>
+        <p class="eval-meta" id="mcts-meta-row" hidden>
+          <span>MCTS</span>
+          <strong id="mcts-meta-value">-</strong>
+        </p>
+        <table class="mcts-top-table" id="mcts-top-table" hidden>
+          <thead><tr><th>Nước</th><th>Visits</th><th>Prior</th><th>Q</th></tr></thead>
+          <tbody id="mcts-top-body"></tbody>
+        </table>
       </div>
 
       <div class="controls">

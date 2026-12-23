@@ -40,6 +40,7 @@ import uvicorn
 from chessnet.encoding.planes import VersionType, encode_board
 from chessnet.encoding.policy_map import encode_move, legal_move_mask
 from chessnet.models import ChessNet, WDLPOutput, scalar_value
+from mcts import MCTSConfig, run_batched_mcts
 
 ROOT = Path(__file__).resolve().parent
 UI_DIR = ROOT / "ui"
@@ -90,6 +91,24 @@ class OnnxPredictor:
         features = encode_board(board, version=self.version, dtype=np.float32)
         x = np.expand_dims(features, axis=0)
         return self.session.run(None, {self.input_name: x})
+
+    def eval_batch(self, batch_features: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Run a single batched ONNX Runtime forward pass returning `(logits, scalar_values)`."""
+        x = np.ascontiguousarray(batch_features, dtype=np.float32)
+        outputs = self.session.run(None, {self.input_name: x})
+        logits = outputs[0].astype(np.float32, copy=False)
+        if self.head == "wdlp":
+            wdl = outputs[1].astype(np.float32, copy=False)
+            shifted = wdl - np.max(wdl, axis=-1, keepdims=True)
+            exps = np.exp(shifted)
+            probs = exps / np.sum(exps, axis=-1, keepdims=True)
+            values = (probs[:, 2] - probs[:, 0]).astype(np.float32, copy=False)
+        else:
+            values = outputs[1].astype(np.float32, copy=False).reshape(-1)
+        return logits, values
+
+    def search_mcts(self, board: chess.Board, mcts_cfg: MCTSConfig) -> tuple[chess.Move, dict[str, Any]]:
+        return run_batched_mcts(board, self.version, self.eval_batch, mcts_cfg)
 
     def predict(self, board: chess.Board) -> tuple[np.ndarray, float]:
         outputs = self._forward(board)
@@ -191,6 +210,56 @@ def _run_torch_forward_impl(
     return pol_np, val_np, None, device.type
 
 
+def _run_torch_batch_impl(
+    pt_path_str: str,
+    checkpoint_id: str,
+    batch_features: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Run batched PyTorch forward pass on CUDA if available (otherwise CPU)."""
+    model, _ = _load_torch_model_cpu(Path(pt_path_str), checkpoint_id)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model_dev = model.to(device)
+    x = torch.from_numpy(np.ascontiguousarray(batch_features, dtype=np.float32)).to(device=device)
+
+    with torch.inference_mode():
+        if device.type == "cuda":
+            amp_dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+            with torch.autocast(device_type="cuda", dtype=amp_dtype):
+                policy_logits, value_output = model_dev(x)
+        else:
+            policy_logits, value_output = model_dev(x)
+
+    pol_np = policy_logits.detach().float().cpu().numpy()
+    val_np = scalar_value(value_output).detach().float().cpu().numpy().reshape(-1)
+    return pol_np, val_np
+
+
+@spaces.GPU(duration=30)
+def run_torch_mcts_gpu(
+    pt_path_str: str,
+    checkpoint_id: str,
+    version: VersionType,
+    board_fen: str,
+    move_ucis: list[str],
+    mcts_params: dict[str, Any],
+) -> tuple[str, dict[str, Any]]:
+    """Run an entire Batched MCTS search inside a SINGLE ZeroGPU allocation."""
+    board = chess.Board()
+    for uci in move_ucis:
+        board.push_uci(uci)
+    if board.fen() != board_fen:
+        board = chess.Board(board_fen)
+
+    cfg = MCTSConfig(**mcts_params)
+    best_move, stats = run_batched_mcts(
+        board,
+        version,
+        lambda batch_x: _run_torch_batch_impl(pt_path_str, checkpoint_id, batch_x),
+        cfg,
+    )
+    return best_move.uci(), stats
+
+
 @spaces.GPU(duration=15)
 def run_torch_gpu_forward(
     pt_path_str: str,
@@ -264,6 +333,25 @@ class TorchGpuPredictor:
             "plies_left": None,
             "moves_left": None,
         }
+
+    def search_mcts(self, board: chess.Board, mcts_cfg: MCTSConfig) -> tuple[chess.Move, dict[str, Any]]:
+        move_ucis = [m.uci() for m in board.move_stack]
+        params = {
+            "simulations": mcts_cfg.simulations,
+            "batch_size": mcts_cfg.batch_size,
+            "c_puct": mcts_cfg.c_puct,
+            "fpu_reduction": mcts_cfg.fpu_reduction,
+            "virtual_loss": mcts_cfg.virtual_loss,
+        }
+        best_uci, stats = run_torch_mcts_gpu(
+            str(self.pt_path),
+            self.checkpoint_id,
+            self.version,
+            board.fen(),
+            move_ucis,
+            params,
+        )
+        return chess.Move.from_uci(best_uci), stats
 
 
 class CheckpointManager:
@@ -362,12 +450,41 @@ class CheckpointManager:
         return predictor, meta
 
 
+def _parse_mcts_config(raw: Any) -> MCTSConfig:
+    if not isinstance(raw, dict):
+        raw = {}
+    def _clamp_int(key: str, default: int, lo: int, hi: int) -> int:
+        try:
+            v = int(raw.get(key, default))
+        except (TypeError, ValueError):
+            v = default
+        return max(lo, min(hi, v))
+
+    def _clamp_float(key: str, default: float, lo: float, hi: float) -> float:
+        try:
+            v = float(raw.get(key, default))
+        except (TypeError, ValueError):
+            v = default
+        return max(lo, min(hi, v))
+
+    return MCTSConfig(
+        simulations=_clamp_int("simulations", 100, 1, 2000),
+        batch_size=_clamp_int("batch_size", 16, 1, 64),
+        c_puct=_clamp_float("c_puct", 1.5, 0.1, 5.0),
+        fpu_reduction=_clamp_float("fpu_reduction", 0.2, 0.0, 1.0),
+        virtual_loss=_clamp_float("virtual_loss", 1.0, 0.0, 3.0),
+    )
+
+
 def play_turn(body: dict[str, Any], manager: CheckpointManager) -> dict[str, Any]:
     if not isinstance(body, dict):
         raise ValueError("Expected a JSON object.")
     history = body.get("moves", [])
     color = body.get("color", "white")
     checkpoint_id = body.get("checkpoint")
+    mode = str(body.get("mode", "policy")).lower()
+    if mode not in ("policy", "mcts"):
+        raise ValueError("Invalid mode: expected 'policy' or 'mcts'.")
     if color not in ("white", "black") or not isinstance(history, list):
         raise ValueError("Invalid color or move history.")
 
@@ -387,13 +504,18 @@ def play_turn(body: dict[str, Any], manager: CheckpointManager) -> dict[str, Any
 
     reply = None
     infer_ms = None
+    mcts_stats: dict[str, Any] | None = None
     t0 = time.perf_counter()
     if board.turn != human and not board.is_game_over(claim_draw=True):
-        probabilities, _ = predictor.predict(board)
-        move = max(
-            board.legal_moves,
-            key=lambda candidate: probabilities[encode_move(candidate, board.turn)],
-        )
+        if mode == "mcts":
+            mcts_cfg = _parse_mcts_config(body.get("mcts"))
+            move, mcts_stats = predictor.search_mcts(board, mcts_cfg)
+        else:
+            probabilities, _ = predictor.predict(board)
+            move = max(
+                board.legal_moves,
+                key=lambda candidate: probabilities[encode_move(candidate, board.turn)],
+            )
         reply = move.uci()
         san.append(board.san(move))
         board.push(move)
@@ -411,6 +533,8 @@ def play_turn(body: dict[str, Any], manager: CheckpointManager) -> dict[str, Any
         "result": outcome.result() if outcome else None,
         "ending": outcome.termination.name.lower() if outcome else None,
         "eval": evaluation,
+        "mode": mode,
+        "mcts": mcts_stats,
         "inference_ms": infer_ms,
         "model": model_meta,
     }

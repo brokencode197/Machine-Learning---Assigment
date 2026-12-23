@@ -30,6 +30,13 @@ const pliesRow = document.querySelector("#plies-row");
 const pliesValue = document.querySelector("#plies-value");
 const latencyRow = document.querySelector("#latency-row");
 const latencyValue = document.querySelector("#latency-value");
+const mctsMetaRow = document.querySelector("#mcts-meta-row");
+const mctsMetaValue = document.querySelector("#mcts-meta-value");
+const mctsTopTable = document.querySelector("#mcts-top-table");
+const mctsTopBody = document.querySelector("#mcts-top-body");
+const modeButtons = [...document.querySelectorAll(".mode-btn")];
+const mctsParamGrids = [...document.querySelectorAll(".mcts-params")];
+const mctsInputs = [...document.querySelectorAll("[data-param]")];
 
 const pieces = {k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟"};
 const names = {k: "Vua", q: "Hậu", r: "Xe", b: "Tượng", n: "Mã", p: "Tốt"};
@@ -47,6 +54,45 @@ let drag = null;
 let ignoreClick = false;
 let selectedCheckpoint = "";
 let checkpointList = [];
+let inferMode = "policy";
+const mctsConfig = {
+  simulations: 100,
+  batch_size: 16,
+  c_puct: 1.5,
+  fpu_reduction: 0.2,
+  virtual_loss: 1.0,
+};
+
+function syncModeUi() {
+  for (const btn of modeButtons) {
+    btn.classList.toggle("active", btn.dataset.mode === inferMode);
+  }
+  for (const grid of mctsParamGrids) {
+    grid.hidden = inferMode !== "mcts";
+  }
+}
+
+for (const btn of modeButtons) {
+  btn.addEventListener("click", () => {
+    inferMode = btn.dataset.mode;
+    syncModeUi();
+  });
+}
+
+for (const input of mctsInputs) {
+  input.addEventListener("input", () => {
+    const key = input.dataset.param;
+    const raw = input.value;
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return;
+    mctsConfig[key] = (key === "simulations" || key === "batch_size") ? Math.round(num) : num;
+    for (const peer of mctsInputs) {
+      if (peer !== input && peer.dataset.param === key) {
+        peer.value = raw;
+      }
+    }
+  });
+}
 
 function formatModelBanner(meta) {
   if (!meta) return "";
@@ -240,6 +286,37 @@ function render() {
     } else {
       latencyRow.hidden = true;
     }
+    if (state.mcts) {
+      const m = state.mcts;
+      mctsMetaRow.hidden = false;
+      mctsMetaValue.textContent = `${m.nn_evals} eval / ${m.batches} batch (B=${m.batch_size})`;
+      const top = m.top_moves || [];
+      if (top.length) {
+        mctsTopTable.hidden = false;
+        mctsTopBody.replaceChildren(
+          ...top.map(item => {
+            const tr = document.createElement("tr");
+            const vals = [
+              item.san,
+              String(item.visits),
+              `${(item.prior * 100).toFixed(1)}%`,
+              item.q.toFixed(2),
+            ];
+            for (const text of vals) {
+              const td = document.createElement("td");
+              td.textContent = text;
+              tr.append(td);
+            }
+            return tr;
+          }),
+        );
+      } else {
+        mctsTopTable.hidden = true;
+      }
+    } else {
+      mctsMetaRow.hidden = true;
+      mctsTopTable.hidden = true;
+    }
   } else {
     evalBox.hidden = true;
   }
@@ -262,6 +339,8 @@ async function submit(history, nextPlayer = player) {
         moves: history,
         color: nextPlayer,
         checkpoint: selectedCheckpoint,
+        mode: inferMode,
+        mcts: inferMode === "mcts" ? mctsConfig : undefined,
       }),
     });
     const result = await response.json();
