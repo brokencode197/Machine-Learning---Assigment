@@ -197,7 +197,7 @@ Nhóm tham khảo MobileNet Block ở Hình 3 trong bài báo của Mathiot và 
 \label{fig:mobile-block}
 \end{figure}
 
-\subsubsection{Custom kernel cho bàn cờ vua (KRB)}
+\subsubsection{Custom kernel KRB cho bàn cờ vua}
 Với kernel chuẩn \(3\times3\), mọi kênh đọc cùng một vùng gồm ô tâm và tám ô liền kề. KRB mở cửa sổ ra \(5\times5\) rồi chia 24 ô ngoài tâm thành ba nhóm vị trí theo mẫu di chuyển của Mã, Xe và Tượng (Hình~\ref{fig:krb}). Mỗi mask đọc ô tâm cùng tám ô của một nhóm. Mask Mã đọc các vị trí lệch hình chữ L, mask Xe đọc theo hàng và cột, còn mask Tượng đọc theo đường chéo. Chẳng hạn, từ tâm \texttt{d4}, mask Mã đọc được ô \texttt{f5}, nằm ngoài vùng \(3\times3\).
 
 \begin{figure}[H]
@@ -234,7 +234,7 @@ Với KRB, ChessNet chia 576 kênh thành ba nhóm, mỗi nhóm 192 kênh và d�
 
 Khi chạy bằng PyTorch, ChessNet đặt chín trọng số vào các ô tương ứng của kernel \(5\times5\) và điền 0 ở các ô còn lại. Toán tử tích chập vẫn xử lý cửa sổ 25 ô, vì vậy số FLOPs ước tính cao hơn kernel chuẩn dù số trọng số học được bằng nhau.
 
-\subsection{Kiến trúc các đầu ra (Output Heads)}
+\subsection{Kiến trúc các đầu ra}
 
 \subsubsection{Policy Head}
 
